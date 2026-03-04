@@ -1,0 +1,169 @@
+{
+  "projectType": "saas",
+  "projectName": "Rexec",
+  "projectDescription": "Instantly-available, network-isolated Linux terminals in the cloud with first-class container management, SSH access, and Stripe-backed billing.",
+  "theme": "aspen",
+  "primaryColor": "#04f040",
+  "lightColor": "#04651e",
+  "darkColor": "#0b0c0c",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Core Features",
+            "pages": [
+              "features/cloud-terminals",
+              "features/agent-byos",
+              "features/collaboration",
+              "features/session-recording",
+              "features/ssh-access"
+            ]
+          },
+          {
+            "group": "Deployment",
+            "pages": [
+              "deployment/docker-compose",
+              "deployment/manual-setup",
+              "deployment/configuration"
+            ]
+          },
+          {
+            "group": "User Guides",
+            "pages": [
+              "guides/containers",
+              "guides/agents",
+              "guides/authentication",
+              "guides/billing"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Authentication",
+            "pages": [
+              "api/authentication",
+              "api/tokens"
+            ]
+          },
+          {
+            "group": "Containers",
+            "pages": [
+              "api/containers/overview",
+              "api/containers/create",
+              "api/containers/list",
+              "api/containers/manage"
+            ]
+          },
+          {
+            "group": "Terminal",
+            "pages": [
+              "api/terminal/websocket",
+              "api/terminal/sessions"
+            ]
+          },
+          {
+            "group": "Agents",
+            "pages": [
+              "api/agents/overview",
+              "api/agents/registration"
+            ]
+          },
+          {
+            "group": "Files & Storage",
+            "pages": [
+              "api/files",
+              "api/recordings"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "SDKs",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "sdk/introduction"
+            ]
+          },
+          {
+            "group": "Languages",
+            "pages": [
+              "sdk/go",
+              "sdk/javascript",
+              "sdk/python",
+              "sdk/rust",
+              "sdk/php",
+              "sdk/ruby",
+              "sdk/dotnet",
+              "sdk/java"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "CLI & Tools",
+        "groups": [
+          {
+            "group": "Command Line",
+            "pages": [
+              "cli/installation",
+              "cli/commands",
+              "cli/authentication"
+            ]
+          },
+          {
+            "group": "TUI",
+            "pages": [
+              "tui/overview"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Instant cloud-based Linux terminals with Docker isolation",
+    "Bring Your Own Server (BYOS) with lightweight agent",
+    "Real-time WebSocket terminal streaming with xterm.js",
+    "Multi-user collaboration on shared terminal sessions",
+    "Session recording and playback for audit trails",
+    "Secure SSH gateway access",
+    "JWT authentication with MFA support",
+    "Stripe integration for billing and subscriptions",
+    "Multi-language SDK support (Go, JS, Python, Rust, PHP, Ruby, .NET, Java)"
+  ],
+  "publicApiSurface": [
+    "POST /api/containers - Create container",
+    "GET /api/containers - List containers",
+    "GET /api/containers/:id - Get container details",
+    "DELETE /api/containers/:id - Delete container",
+    "POST /api/containers/:id/start - Start container",
+    "POST /api/containers/:id/stop - Stop container",
+    "WS /api/terminal/:id - WebSocket terminal connection",
+    "GET /api/sessions - List terminal sessions",
+    "POST /api/auth/login - User login",
+    "POST /api/auth/register - User registration",
+    "POST /api/auth/mfa/setup - Setup MFA",
+    "GET /api/tokens - List API tokens",
+    "POST /api/tokens - Create API token",
+    "GET /api/agents - List connected agents",
+    "WS /api/agent/connect - Agent WebSocket connection",
+    "GET /api/files/:containerID - List container files",
+    "GET /api/recordings - List session recordings",
+    "POST /api/billing/checkout - Create checkout session",
+    "POST /api/billing/portal - Access billing portal"
+  ]
+}
