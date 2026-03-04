@@ -1,0 +1,193 @@
+---
+title: Snippets API
+description: Code snippets and command macros
+---
+
+The Snippets API manages reusable code snippets and command macros for quick terminal insertion.
+
+## Overview
+
+Snippets allow you to:
+- Store frequently-used commands and code
+- Share public snippets in marketplace
+- Run snippets with `rexec snippets run <name>`
+- Categorize by language and tags
+
+## List snippets
+
+**GET** `/api/snippets`
+
+Get all user snippets.
+
+```bash curl
+curl https://api.rexec.sh/api/snippets \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+<ResponseField name="id" type="string">
+  Snippet ID
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Snippet name
+</ResponseField>
+
+<ResponseField name="content" type="string">
+  Code or command content
+</ResponseField>
+
+<ResponseField name="language" type="string">
+  Programming language (bash, python, javascript, etc.)
+</ResponseField>
+
+<ResponseField name="description" type="string">
+  Optional description
+</ResponseField>
+
+<ResponseField name="is_public" type="boolean">
+  Whether visible in marketplace
+</ResponseField>
+
+<ResponseField name="use_count" type="integer">
+  Number of times used
+</ResponseField>
+
+<ResponseField name="created_at" type="string">
+  ISO timestamp
+</ResponseField>
+
+## Create snippet
+
+**POST** `/api/snippets`
+
+<ParamField path="name" type="string" required>
+  Snippet name (unique per user)
+</ParamField>
+
+<ParamField path="content" type="string" required>
+  Code or command content
+</ParamField>
+
+<ParamField path="language" type="string">
+  Language identifier (default: "bash")
+</ParamField>
+
+<ParamField path="description" type="string">
+  Optional description
+</ParamField>
+
+<ParamField path="is_public" type="boolean">
+  Share in marketplace (default: false)
+</ParamField>
+
+```bash curl
+curl -X POST https://api.rexec.sh/api/snippets \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "docker-cleanup",
+    "content": "docker system prune -af && docker volume prune -f",
+    "language": "bash",
+    "description": "Clean up Docker resources",
+    "is_public": true
+  }'
+```
+
+## Update snippet
+
+**PUT** `/api/snippets/:id`
+
+Update snippet content or metadata.
+
+```bash curl
+curl -X PUT https://api.rexec.sh/api/snippets/snip_123 \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "content": "docker system prune -af --volumes",
+    "description": "Clean Docker with volumes"
+  }'
+```
+
+## Delete snippet
+
+**DELETE** `/api/snippets/:id`
+
+```bash curl
+curl -X DELETE https://api.rexec.sh/api/snippets/snip_123 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+## Increment usage count
+
+**POST** `/api/snippets/:id/use`
+
+Track snippet usage (called automatically by CLI/UI).
+
+```bash curl
+curl -X POST https://api.rexec.sh/api/snippets/snip_123/use \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+## Browse marketplace
+
+**GET** `/api/snippets/marketplace`
+
+List public snippets from all users.
+
+**Query Parameters:**
+- `language` - Filter by language
+- `category` - Filter by category
+- `search` - Search name/description
+- `sort` - Sort by `popular`, `recent`, or `name`
+
+```bash curl
+curl "https://api.rexec.sh/api/snippets/marketplace?language=python&sort=popular" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+## CLI usage
+
+```bash
+# List snippets
+rexec snippets
+
+# Run snippet
+rexec snippets run docker-cleanup
+
+# Run with variable substitution
+rexec snippets run deploy --var env=production
+
+# Create from stdin
+cat setup.sh | rexec snippets create setup-env
+```
+
+## Variable substitution
+
+Snippets support template variables:
+
+```bash
+# Snippet content:
+git commit -m "{{message}}" && git push origin {{branch}}
+
+# Run with variables:
+rexec snippets run git-push --var message="Fix bug" --var branch=main
+```
+
+## Supported languages
+
+- `bash` - Shell scripts
+- `python` - Python code
+- `javascript` - JavaScript/Node.js
+- `typescript` - TypeScript
+- `go` - Go code
+- `rust` - Rust code
+- `sql` - SQL queries
+- `dockerfile` - Dockerfile
+- `yaml` - YAML config
+- `json` - JSON data
+
+## Related
+
+- [CLI Commands](/cli/commands) - Snippet CLI usage
+- [Collaboration](/features/collaboration) - Share snippets with team

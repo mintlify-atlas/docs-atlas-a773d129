@@ -1,0 +1,249 @@
+---
+title: Security API
+description: Screen lock and security settings
+---
+
+The Security API allows users to protect their Rexec account with an additional passcode layer and configure screen lock behavior.
+
+## Overview
+
+Rexec provides screen-level security features:
+- **Screen Lock**: Auto-lock after inactivity
+- **Passcode Protection**: 6-digit PIN for unlocking
+- **Single Session Mode**: Prevent concurrent logins
+- **Terminal MFA Lock**: Lock individual terminals with MFA
+
+<Note>Screen lock is separate from MFA. It's a lightweight protection for shared workstations.</Note>
+
+## Get security settings
+
+**GET** `/api/security`
+
+Retrieve current security configuration.
+
+```bash curl
+curl https://api.rexec.sh/api/security \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+<ResponseField name="enabled" type="boolean">
+  Whether screen lock is enabled
+</ResponseField>
+
+<ResponseField name="lock_after_minutes" type="integer">
+  Minutes of inactivity before auto-lock (default: 15)
+</ResponseField>
+
+<ResponseField name="single_session_mode" type="boolean">
+  Whether single session mode is enabled
+</ResponseField>
+
+<ResponseField name="has_passcode" type="boolean">
+  Whether a passcode is set
+</ResponseField>
+
+## Set passcode
+
+**POST** `/api/security/passcode`
+
+Set or change the screen lock passcode.
+
+<ParamField path="new_passcode" type="string" required>
+  6-digit numeric passcode
+</ParamField>
+
+<ParamField path="current_passcode" type="string">
+  Required when changing existing passcode
+</ParamField>
+
+<ParamField path="lock_after_minutes" type="integer">
+  Auto-lock timeout (5-120 minutes)
+</ParamField>
+
+```bash curl
+curl -X POST https://api.rexec.sh/api/security/passcode \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "new_passcode": "123456",
+    "lock_after_minutes": 15
+  }'
+```
+
+<Warning>Store your passcode securely. If lost, you must contact support to reset.</Warning>
+
+## Update settings
+
+**PATCH** `/api/security`
+
+Update auto-lock timeout.
+
+<ParamField path="lock_after_minutes" type="integer" required>
+  Minutes before auto-lock (5-120)
+</ParamField>
+
+```bash curl
+curl -X PATCH https://api.rexec.sh/api/security \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"lock_after_minutes": 30}'
+```
+
+## Lock account
+
+**POST** `/api/security/lock`
+
+Manually lock the account immediately.
+
+```bash curl
+curl -X POST https://api.rexec.sh/api/security/lock \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+## Unlock account
+
+**POST** `/api/security/unlock`
+
+Unlock with passcode. Returns a new JWT token.
+
+<ParamField path="passcode" type="string" required>
+  6-digit passcode
+</ParamField>
+
+```bash curl
+curl -X POST https://api.rexec.sh/api/security/unlock \
+  -H "Content-Type: application/json" \
+  -d '{"passcode": "123456"}'
+```
+
+<ResponseField name="token" type="string">
+  New JWT token (previous token is invalidated)
+</ResponseField>
+
+<ResponseField name="user" type="object">
+  Updated user object
+</ResponseField>
+
+## Remove passcode
+
+**DELETE** `/api/security/passcode`
+
+Disable screen lock by removing passcode.
+
+<ParamField path="current_passcode" type="string" required>
+  Current passcode to confirm
+</ParamField>
+
+```bash curl
+curl -X DELETE https://api.rexec.sh/api/security/passcode \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"current_passcode": "123456"}'
+```
+
+## Single session mode
+
+**POST** `/api/security/single-session`
+
+Enable or disable single session mode. When enabled, logging in from a new location revokes all other sessions.
+
+<ParamField path="enabled" type="boolean" required>
+  Enable or disable single session mode
+</ParamField>
+
+```bash curl
+curl -X POST https://api.rexec.sh/api/security/single-session \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"enabled": true}'
+```
+
+## Terminal MFA lock
+
+Lock individual terminals with MFA protection.
+
+### Get terminal MFA status
+
+**GET** `/api/security/terminal/:containerId/mfa-status`
+
+```bash curl
+curl https://api.rexec.sh/api/security/terminal/cont_123/mfa-status \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+<ResponseField name="locked" type="boolean">
+  Whether terminal is MFA-locked
+</ResponseField>
+
+<ResponseField name="locked_at" type="string">
+  ISO timestamp when locked
+</ResponseField>
+
+### Lock terminal
+
+**POST** `/api/security/terminal/:containerId/mfa-lock`
+
+Require MFA code to access this terminal.
+
+```bash curl
+curl -X POST https://api.rexec.sh/api/security/terminal/cont_123/mfa-lock \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+<Note>MFA must be enabled on your account to use terminal locks.</Note>
+
+### Unlock terminal
+
+**POST** `/api/security/terminal/:containerId/mfa-unlock`
+
+<ParamField path="code" type="string" required>
+  6-digit MFA code
+</ParamField>
+
+```bash curl
+curl -X POST https://api.rexec.sh/api/security/terminal/cont_123/mfa-unlock \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"code": "123456"}'
+```
+
+### Verify MFA for temporary access
+
+**POST** `/api/security/terminal/:containerId/mfa-verify`
+
+Verify MFA for temporary access without permanently unlocking.
+
+<ParamField path="code" type="string" required>
+  6-digit MFA code
+</ParamField>
+
+```bash curl
+curl -X POST https://api.rexec.sh/api/security/terminal/cont_123/mfa-verify \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"code": "123456"}'
+```
+
+## Error codes
+
+| Code | Message | Description |
+|------|---------|-------------|
+| 400 | Invalid passcode format | Passcode must be 6 digits |
+| 401 | Incorrect passcode | Wrong passcode provided |
+| 403 | Account locked | Must unlock before access |
+| 404 | No passcode set | Cannot unlock without passcode |
+| 429 | Too many attempts | Rate limited after failed unlocks |
+
+## Best practices
+
+- Set auto-lock for shared workstations (5-15 minutes)
+- Use single session mode for high-security accounts
+- Lock sensitive terminals with MFA
+- Don't share passcodes—they're per-user
+- Test unlock before relying on screen lock
+
+## Related
+
+- [MFA Setup](/api/authentication#mfa) - Two-factor authentication
+- [Authentication Guide](/guides/authentication) - Security overview
+- [Sessions](/api/terminal/sessions) - Session management

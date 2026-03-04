@@ -1,0 +1,187 @@
+---
+title: Port forwarding
+description: Expose container ports for local or web access
+---
+
+The Port Forwarding API allows you to expose container ports for browser access or local tunneling.
+
+## Overview
+
+Rexec supports two forwarding modes:
+- **HTTP Proxy**: Access container services via browser at `/p/:forwardId/`
+- **WebSocket Tunnel**: Binary tunnel for non-HTTP protocols (SSH, databases, etc.)
+
+<Note>Port forwards are tied to container lifecycle and deleted when the container stops.</Note>
+
+## Create port forward
+
+**POST** `/api/containers/:containerId/port-forwards`
+
+Create a new port forward.
+
+<ParamField path="container_port" type="integer" required>
+  Port inside container (1-65535)
+</ParamField>
+
+<ParamField path="local_port" type="integer">
+  Port on Rexec host (auto-assigned if omitted)
+</ParamField>
+
+<ParamField path="name" type="string">
+  Friendly name for this forward
+</ParamField>
+
+```bash curl
+curl -X POST https://api.rexec.sh/api/containers/cont_123/port-forwards \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "container_port": 8080,
+    "name": "Web Server"
+  }'
+```
+
+<ResponseField name="id" type="string">
+  Port forward ID
+</ResponseField>
+
+<ResponseField name="container_port" type="integer">
+  Port inside container
+</ResponseField>
+
+<ResponseField name="local_port" type="integer">
+  Assigned port on host
+</ResponseField>
+
+<ResponseField name="proxy_url" type="string">
+  HTTP proxy URL: `https://api.rexec.sh/p/{id}/`
+</ResponseField>
+
+<ResponseField name="websocket_url" type="string">
+  WebSocket tunnel URL: `wss://api.rexec.sh/ws/port-forward/{id}`
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Forward name
+</ResponseField>
+
+<ResponseField name="created_at" type="string">
+  ISO timestamp
+</ResponseField>
+
+## List port forwards
+
+**GET** `/api/containers/:containerId/port-forwards`
+
+List all forwards for a container.
+
+```bash curl
+curl https://api.rexec.sh/api/containers/cont_123/port-forwards \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Returns array of port forward objects.
+
+## Delete port forward
+
+**DELETE** `/api/containers/:containerId/port-forwards/:forwardId`
+
+Close and remove a port forward.
+
+```bash curl
+curl -X DELETE https://api.rexec.sh/api/containers/cont_123/port-forwards/pf_456 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+## HTTP proxy access
+
+Access HTTP services via the proxy URL:
+
+```bash
+curl https://api.rexec.sh/p/pf_456/api/health
+```
+
+- Preserves paths, query strings, and headers
+- Supports WebSocket upgrades
+- Authenticated (requires valid session)
+
+<Tip>Use this for web apps, APIs, and dashboards running in containers.</Tip>
+
+## WebSocket tunnel
+
+For non-HTTP protocols (databases, SSH, etc.), use the WebSocket tunnel:
+
+```javascript
+const ws = new WebSocket('wss://api.rexec.sh/ws/port-forward/pf_456', [
+  'Bearer', 'YOUR_TOKEN'
+]);
+
+ws.binaryType = 'arraybuffer';
+
+ws.onopen = () => {
+  // Send data to container port
+  ws.send(new TextEncoder().encode('GET / HTTP/1.1\r\n\r\n'));
+};
+
+ws.onmessage = (event) => {
+  // Receive data from container
+  console.log(new TextDecoder().decode(event.data));
+};
+```
+
+<Warning>WebSocket tunnels have 5-minute idle timeout. Send periodic pings to keep alive.</Warning>
+
+## Use cases
+
+### Web application preview
+
+```bash
+# Inside container: run web server on port 3000
+npm run dev
+
+# Create forward
+curl -X POST https://api.rexec.sh/api/containers/cont_123/port-forwards \
+  -H "Authorization: Bearer $TOKEN" \
+  -d '{"container_port": 3000, "name": "Next.js App"}'
+
+# Response includes proxy_url:
+# https://api.rexec.sh/p/pf_abc123/
+
+# Access in browser:
+open https://api.rexec.sh/p/pf_abc123/
+```
+
+### Database access
+
+```bash
+# Forward PostgreSQL port
+curl -X POST https://api.rexec.sh/api/containers/cont_123/port-forwards \
+  -H "Authorization: Bearer $TOKEN" \
+  -d '{"container_port": 5432}'
+
+# Use WebSocket tunnel client (like wscat or custom script)
+# to connect local psql to container database
+```
+
+## Limitations
+
+- Maximum 10 forwards per container
+- Forwards are deleted when container stops
+- HTTP proxy has 100MB request/response limit
+- WebSocket tunnel has 10MB/s throughput limit
+- Pro/Enterprise tiers support custom domains
+
+## Error codes
+
+| Code | Message | Description |
+|------|---------|-------------|
+| 400 | Invalid port | Port must be 1-65535 |
+| 403 | Port already forwarded | Duplicate container_port |
+| 404 | Container not found | Invalid container ID |
+| 409 | Container not running | Must be in running state |
+| 429 | Limit exceeded | Max 10 forwards per container |
+
+## Related
+
+- [Container Management](/api/containers/manage) - Container operations
+- [WebSocket API](/api/terminal/websocket) - Terminal WebSocket protocol

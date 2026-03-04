@@ -1,0 +1,286 @@
+---
+title: SSH keys API
+description: Manage SSH keys and remote hosts
+---
+
+The SSH Keys API manages public keys for SSH authentication and remote host configurations.
+
+## Overview
+
+Rexec's SSH features:
+- Store SSH public keys for container access
+- Manage remote hosts (jump hosts, production servers)
+- Auto-sync keys to containers
+- Support for ed25519, rsa, ecdsa key types
+
+<Note>Private keys are never stored. Rexec only stores public keys for authorized_keys injection.</Note>
+
+## SSH keys
+
+### List SSH keys
+
+**GET** `/api/ssh/keys`
+
+```bash curl
+curl https://api.rexec.sh/api/ssh/keys \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+<ResponseField name="id" type="string">
+  Key ID
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Key name/label
+</ResponseField>
+
+<ResponseField name="public_key" type="string">
+  Public key content (ssh-ed25519, ssh-rsa, ecdsa-sha2-nistp256)
+</ResponseField>
+
+<ResponseField name="fingerprint" type="string">
+  SHA256 fingerprint
+</ResponseField>
+
+<ResponseField name="key_type" type="string">
+  Key algorithm (ed25519, rsa, ecdsa)
+</ResponseField>
+
+<ResponseField name="created_at" type="string">
+  ISO timestamp
+</ResponseField>
+
+<ResponseField name="last_used_at" type="string">
+  Last authentication timestamp
+</ResponseField>
+
+### Add SSH key
+
+**POST** `/api/ssh/keys`
+
+<ParamField path="name" type="string" required>
+  Key name (e.g., "MacBook Pro", "Work Laptop")
+</ParamField>
+
+<ParamField path="public_key" type="string" required>
+  Public key in OpenSSH format
+</ParamField>
+
+```bash curl
+curl -X POST https://api.rexec.sh/api/ssh/keys \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "MacBook Pro",
+    "public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJvZ..."
+  }'
+```
+
+<Warning>Ensure you're adding the PUBLIC key (.pub file), not the private key.</Warning>
+
+### Delete SSH key
+
+**DELETE** `/api/ssh/keys/:id`
+
+```bash curl
+curl -X DELETE https://api.rexec.sh/api/ssh/keys/key_123 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+<Note>Deleting a key removes it from all containers where it was synced.</Note>
+
+## Container SSH access
+
+### Get SSH connection info
+
+**GET** `/api/ssh/connect/:containerId`
+
+Get SSH connection details for a container.
+
+```bash curl
+curl https://api.rexec.sh/api/ssh/connect/cont_123 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+<ResponseField name="host" type="string">
+  SSH host (Rexec gateway IP)
+</ResponseField>
+
+<ResponseField name="port" type="integer">
+  SSH port (usually 2222)
+</ResponseField>
+
+<ResponseField name="username" type="string">
+  Container username (usually `root`)
+</ResponseField>
+
+<ResponseField name="container_id" type="string">
+  Target container ID
+</ResponseField>
+
+<ResponseField name="ssh_command" type="string">
+  Ready-to-use SSH command
+</ResponseField>
+
+### Sync SSH keys to container
+
+**POST** `/api/ssh/sync/:containerId`
+
+Sync all user SSH keys to container's authorized_keys.
+
+```bash curl
+curl -X POST https://api.rexec.sh/api/ssh/sync/cont_123 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+<Tip>Keys are auto-synced when container is created. Manual sync is only needed after adding new keys.</Tip>
+
+### Check SSH server status
+
+**GET** `/api/ssh/status/:containerId`
+
+Check if SSH server is installed and running.
+
+```bash curl
+curl https://api.rexec.sh/api/ssh/status/cont_123 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+<ResponseField name="installed" type="boolean">
+  Whether SSH server is installed
+</ResponseField>
+
+<ResponseField name="running" type="boolean">
+  Whether SSH daemon is running
+</ResponseField>
+
+<ResponseField name="port" type="integer">
+  Container's internal SSH port
+</ResponseField>
+
+### Install SSH server
+
+**POST** `/api/ssh/install/:containerId`
+
+Install and configure SSH server in container.
+
+```bash curl
+curl -X POST https://api.rexec.sh/api/ssh/install/cont_123 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+<Note>Installation detects OS (apt, yum, apk) and installs openssh-server automatically.</Note>
+
+## Remote hosts
+
+Manage remote hosts for SSH access through Rexec (jump host functionality).
+
+### List remote hosts
+
+**GET** `/api/ssh/hosts`
+
+```bash curl
+curl https://api.rexec.sh/api/ssh/hosts \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+<ResponseField name="id" type="string">
+  Host ID
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Host name
+</ResponseField>
+
+<ResponseField name="hostname" type="string">
+  IP address or domain
+</ResponseField>
+
+<ResponseField name="port" type="integer">
+  SSH port (default: 22)
+</ResponseField>
+
+<ResponseField name="username" type="string">
+  SSH username
+</ResponseField>
+
+<ResponseField name="identity_file" type="string">
+  Path to private key on Rexec server
+</ResponseField>
+
+### Add remote host
+
+**POST** `/api/ssh/hosts`
+
+<ParamField path="name" type="string" required>
+  Friendly name for host
+</ParamField>
+
+<ParamField path="hostname" type="string" required>
+  IP address or domain
+</ParamField>
+
+<ParamField path="username" type="string" required>
+  SSH username
+</ParamField>
+
+<ParamField path="port" type="integer">
+  SSH port (default: 22)
+</ParamField>
+
+<ParamField path="identity_file" type="string">
+  Path to private key (must be uploaded separately)
+</ParamField>
+
+```bash curl
+curl -X POST https://api.rexec.sh/api/ssh/hosts \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Production DB",
+    "hostname": "db.example.com",
+    "username": "ubuntu",
+    "port": 22
+  }'
+```
+
+### Delete remote host
+
+**DELETE** `/api/ssh/hosts/:id`
+
+```bash curl
+curl -X DELETE https://api.rexec.sh/api/ssh/hosts/host_123 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+## SSH config integration
+
+Generate SSH config for local client:
+
+```bash
+# ~/.ssh/config
+Host rexec-*
+  HostName api.rexec.sh
+  Port 2222
+  User root
+  IdentityFile ~/.ssh/id_ed25519
+  StrictHostKeyChecking no
+  UserKnownHostsFile /dev/null
+
+# Connect to container
+ssh rexec-cont_abc123
+```
+
+## Key management best practices
+
+- Use ed25519 keys (smaller, faster, more secure)
+- Rotate keys every 6-12 months
+- Use different keys for different security zones
+- Never share private keys
+- Delete keys when devices are decommissioned
+
+## Related
+
+- [SSH Access Feature](/features/ssh-access) - SSH gateway overview
+- [Authentication](/api/authentication) - API authentication
+- [Containers](/api/containers/overview) - Container management
