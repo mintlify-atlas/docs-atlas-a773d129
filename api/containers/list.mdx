@@ -1,0 +1,344 @@
+---
+title: "List Containers"
+api: "GET /api/containers"
+description: "Retrieve all containers for your account"
+---
+
+## Endpoint
+
+```
+GET /api/containers
+```
+
+Returns a list of all containers (including stopped and creating containers) for the authenticated user. The response includes real-time status synchronized with Docker, resource allocation, and usage statistics.
+
+## Request Headers
+
+<ParamField header="Authorization" type="string" required>
+  Bearer token for authentication
+  
+  ```
+  Bearer YOUR_API_TOKEN
+  ```
+</ParamField>
+
+## Response
+
+<ResponseField name="containers" type="array">
+  Array of container objects
+  
+  <Expandable title="Container Object">
+    <ResponseField name="id" type="string">
+      Container identifier (Docker ID for running containers, DB ID for creating/error containers)
+    </ResponseField>
+    
+    <ResponseField name="db_id" type="string">
+      Database record identifier
+    </ResponseField>
+    
+    <ResponseField name="user_id" type="string">
+      Owner user ID
+    </ResponseField>
+    
+    <ResponseField name="name" type="string">
+      Container name
+    </ResponseField>
+    
+    <ResponseField name="image" type="string">
+      Base image (e.g., "ubuntu:24.04", "custom:node:20-alpine")
+    </ResponseField>
+    
+    <ResponseField name="role" type="string">
+      Development role (node, python, go, rust, devops, barebone, or empty)
+    </ResponseField>
+    
+    <ResponseField name="status" type="string">
+      Current status: `creating`, `running`, `stopped`, `configuring`, or `error`
+    </ResponseField>
+    
+    <ResponseField name="created_at" type="string">
+      ISO 8601 timestamp of creation
+    </ResponseField>
+    
+    <ResponseField name="last_used_at" type="string">
+      ISO 8601 timestamp of last terminal activity
+    </ResponseField>
+    
+    <ResponseField name="idle_seconds" type="number">
+      Seconds since last use (for running containers)
+    </ResponseField>
+    
+    <ResponseField name="mfa_locked" type="boolean">
+      Whether container is locked due to MFA requirements
+    </ResponseField>
+    
+    <ResponseField name="resources" type="object">
+      <Expandable title="Resource Allocation">
+        <ResponseField name="resources.memory_mb" type="integer">
+          Allocated memory in MB
+        </ResponseField>
+        
+        <ResponseField name="resources.cpu_shares" type="integer">
+          Allocated CPU in millicores (1000 = 1 CPU core)
+        </ResponseField>
+        
+        <ResponseField name="resources.disk_mb" type="integer">
+          Disk quota in MB
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+    
+    <ResponseField name="ip_address" type="string">
+      (Running containers only) Container IP address
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="count" type="integer">
+  Total number of containers
+</ResponseField>
+
+<ResponseField name="limit" type="integer">
+  Maximum containers allowed for your tier
+</ResponseField>
+
+## Status Codes
+
+- **200 OK** - Containers retrieved successfully
+- **401 Unauthorized** - Missing or invalid API token
+- **500 Internal Server Error** - Server-side error
+
+## Examples
+
+<CodeGroup>
+
+```bash cURL
+curl -X GET https://your-rexec-instance.com/api/containers \
+  -H "Authorization: Bearer YOUR_API_TOKEN"
+```
+
+```go Go SDK
+package main
+
+import (
+    "context"
+    "fmt"
+    "log"
+
+    "github.com/rexec/rexec/sdk/go"
+)
+
+func main() {
+    client := rexec.NewClient(
+        "https://your-rexec-instance.com",
+        "YOUR_API_TOKEN",
+    )
+
+    containers, err := client.Containers.List(context.Background())
+    if err != nil {
+        log.Fatal(err)
+    }
+
+    for _, container := range containers {
+        fmt.Printf("Container: %s (Status: %s)\n", container.Name, container.Status)
+    }
+}
+```
+
+```javascript JavaScript/TypeScript
+import { RexecClient } from '@rexec/sdk';
+
+const client = new RexecClient({
+  baseURL: 'https://your-rexec-instance.com',
+  token: 'YOUR_API_TOKEN'
+});
+
+const containers = await client.containers.list();
+
+containers.forEach(container => {
+  console.log(`${container.name}: ${container.status}`);
+});
+```
+
+```python Python
+import requests
+
+url = "https://your-rexec-instance.com/api/containers"
+headers = {
+    "Authorization": "Bearer YOUR_API_TOKEN"
+}
+
+response = requests.get(url, headers=headers)
+data = response.json()
+
+for container in data['containers']:
+    print(f"{container['name']}: {container['status']}")
+```
+
+</CodeGroup>
+
+## Response Example
+
+```json
+{
+  "containers": [
+    {
+      "id": "a3b5c7d9e1f2",
+      "db_id": "550e8400-e29b-41d4-a716-446655440000",
+      "user_id": "usr_123abc",
+      "name": "dev-environment",
+      "image": "ubuntu:24.04",
+      "role": "node",
+      "status": "running",
+      "created_at": "2024-01-15T10:30:00Z",
+      "last_used_at": "2024-01-15T14:22:15Z",
+      "idle_seconds": 127.5,
+      "mfa_locked": false,
+      "ip_address": "172.17.0.5",
+      "resources": {
+        "memory_mb": 2048,
+        "cpu_shares": 2000,
+        "disk_mb": 10240
+      }
+    },
+    {
+      "id": "b8d2a4f6c9e1",
+      "db_id": "660f9511-f30c-52e5-b827-557766551111",
+      "user_id": "usr_123abc",
+      "name": "python-project",
+      "image": "ubuntu:24.04",
+      "role": "python",
+      "status": "stopped",
+      "created_at": "2024-01-14T08:15:00Z",
+      "last_used_at": "2024-01-14T18:45:00Z",
+      "idle_seconds": 0,
+      "mfa_locked": false,
+      "resources": {
+        "memory_mb": 4096,
+        "cpu_shares": 4000,
+        "disk_mb": 20480
+      }
+    },
+    {
+      "id": "770a0622-g41d-63f6-c938-668877662222",
+      "db_id": "770a0622-g41d-63f6-c938-668877662222",
+      "user_id": "usr_123abc",
+      "name": "swift-bear-342",
+      "image": "debian:bookworm",
+      "role": "",
+      "status": "creating",
+      "created_at": "2024-01-15T14:25:00Z",
+      "last_used_at": "2024-01-15T14:25:00Z",
+      "idle_seconds": 0,
+      "mfa_locked": false,
+      "resources": {
+        "memory_mb": 2048,
+        "cpu_shares": 2000,
+        "disk_mb": 10240
+      }
+    }
+  ],
+  "count": 3,
+  "limit": 5
+}
+```
+
+## Container Status
+
+The `status` field indicates the current state:
+
+- **creating** - Container is being initialized (pulling image, setting up environment)
+- **configuring** - Container is running but still installing development tools
+- **running** - Container is fully ready and accepting connections
+- **stopped** - Container is stopped but data is preserved
+- **error** - Container creation or operation failed
+
+## Filtering and Pagination
+
+<Note>
+  The List endpoint returns all containers for the authenticated user. Containers are sorted by creation date (newest first). For large datasets, consider implementing client-side filtering and pagination.
+</Note>
+
+## Usage Statistics
+
+### Idle Time
+
+The `idle_seconds` field shows how long a container has been inactive. This is useful for:
+
+- Identifying containers to stop to save resources
+- Implementing auto-stop policies
+- Monitoring usage patterns
+
+```javascript
+// Find containers idle for more than 1 hour
+const idleContainers = containers.filter(c => 
+  c.status === 'running' && c.idle_seconds > 3600
+);
+```
+
+### Resource Utilization
+
+```javascript
+// Calculate total resource usage
+const totalMemory = containers.reduce((sum, c) => 
+  sum + c.resources.memory_mb, 0
+);
+const totalCPU = containers.reduce((sum, c) => 
+  sum + c.resources.cpu_shares, 0
+);
+
+console.log(`Total: ${totalMemory}MB RAM, ${totalCPU/1000} CPU cores`);
+```
+
+## Including Agents
+
+<Info>
+  If you have connected BYOS (Bring Your Own Server) agents, they appear in the containers list with an `agent:` prefix in the ID. Agents show status as `online` or `offline`.
+</Info>
+
+## Notes
+
+<Warning>
+  **Real-time Sync**: Container statuses are synchronized with Docker on each request. For stopped containers, the database status is returned. This ensures accurate state information but may add slight latency to the response.
+</Warning>
+
+<Tip>
+  **Monitoring**: For real-time container updates (status changes, creation progress), connect to the WebSocket events endpoint instead of polling this endpoint.
+</Tip>
+
+## See Also
+
+- [Create Container](/api/containers/create) - Create a new container
+- [Get Container](#get-container) - Get details for a specific container
+- [Container Management](/api/containers/manage) - Start, stop, and delete operations
+
+## Get Container
+
+```
+GET /api/containers/:id
+```
+
+Retrieve details for a specific container by ID.
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  Container ID (Docker ID or database ID)
+</ParamField>
+
+### Response
+
+Returns a single container object with the same structure as the list endpoint.
+
+### Example
+
+```bash
+curl -X GET https://your-rexec-instance.com/api/containers/a3b5c7d9e1f2 \
+  -H "Authorization: Bearer YOUR_API_TOKEN"
+```
+
+### Status Codes
+
+- **200 OK** - Container found
+- **401 Unauthorized** - Missing or invalid API token
+- **404 Not Found** - Container does not exist or you don't have access

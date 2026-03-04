@@ -1,0 +1,604 @@
+---
+title: 'Agent Registration & Connection'
+description: 'Register agents and establish WebSocket connections'
+icon: 'plug'
+---
+
+## Register Agent
+
+Create a new agent registration and receive an API token.
+
+<CodeGroup>
+```bash cURL
+curl -X POST https://api.rexec.sh/api/agents \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "production-server",
+    "description": "Main production server",
+    "os": "linux",
+    "arch": "amd64",
+    "shell": "/bin/bash",
+    "tags": ["production", "web"]
+  }'
+```
+</CodeGroup>
+
+### Request
+
+**POST** `/api/agents`
+
+<ParamField path="name" type="string" required>
+  Agent display name
+</ParamField>
+
+<ParamField path="description" type="string">
+  Optional agent description
+</ParamField>
+
+<ParamField path="os" type="string">
+  Operating system (e.g., "linux", "darwin")
+</ParamField>
+
+<ParamField path="arch" type="string">
+  Architecture (e.g., "amd64", "arm64")
+</ParamField>
+
+<ParamField path="shell" type="string">
+  Default shell path (e.g., "/bin/bash")
+</ParamField>
+
+<ParamField path="tags" type="string[]">
+  Optional tags for organization
+</ParamField>
+
+### Response
+
+<ResponseField name="id" type="string">
+  Agent UUID
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Agent name
+</ResponseField>
+
+<ResponseField name="token" type="string">
+  API token for WebSocket authentication (save securely - shown only once)
+</ResponseField>
+
+<ResponseField name="token_info" type="object">
+  <Expandable>
+    <ResponseField name="id" type="string">
+      Token ID
+    </ResponseField>
+    <ResponseField name="name" type="string">
+      Token name (format: "agent-{name}")
+    </ResponseField>
+    <ResponseField name="scopes" type="string[]">
+      Token scopes (always ["agent"])
+    </ResponseField>
+    <ResponseField name="note" type="string">
+      Usage instructions
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+```json Response Example
+{
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "name": "production-server",
+  "token": "rexec_1234567890abcdef",
+  "token_info": {
+    "id": "660e8400-e29b-41d4-a716-446655440001",
+    "name": "agent-production-server",
+    "scopes": ["agent"],
+    "note": "This token is used for agent authentication. Save it securely - it won't be shown again."
+  }
+}
+```
+
+---
+
+## List Agents
+
+Retrieve all agents for the authenticated user.
+
+<CodeGroup>
+```bash cURL
+curl https://api.rexec.sh/api/agents \
+  -H "Authorization: Bearer $TOKEN"
+```
+</CodeGroup>
+
+**GET** `/api/agents`
+
+### Response
+
+<ResponseField name="agents" type="array">
+  Array of agent objects with online/offline status
+</ResponseField>
+
+```json Response Example
+[
+  {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "name": "production-server",
+    "description": "Main production server",
+    "os": "linux",
+    "arch": "amd64",
+    "shell": "/bin/bash",
+    "distro": "Ubuntu 22.04",
+    "status": "online",
+    "tags": ["production", "web"],
+    "user_id": "user-123",
+    "created_at": "2024-01-15T10:30:00Z",
+    "connected_at": "2024-01-15T14:00:00Z",
+    "last_ping": "2024-01-15T14:05:30Z",
+    "mfa_locked": false
+  }
+]
+```
+
+---
+
+## Get Agent
+
+Retrieve a specific agent by ID.
+
+**GET** `/api/agents/:id`
+
+<ParamField path="id" type="string" required>
+  Agent UUID
+</ParamField>
+
+### Response
+
+Same structure as List Agents, single object.
+
+---
+
+## Update Agent
+
+Update agent name or description.
+
+<CodeGroup>
+```bash cURL
+curl -X PATCH https://api.rexec.sh/api/agents/550e8400-e29b-41d4-a716-446655440000 \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "prod-server-01",
+    "description": "Updated description"
+  }'
+```
+</CodeGroup>
+
+**PATCH** `/api/agents/:id`
+
+<ParamField path="name" type="string">
+  New agent name
+</ParamField>
+
+<ParamField path="description" type="string">
+  New description
+</ParamField>
+
+---
+
+## Delete Agent
+
+Remove an agent registration. Disconnects if online.
+
+<CodeGroup>
+```bash cURL
+curl -X DELETE https://api.rexec.sh/api/agents/550e8400-e29b-41d4-a716-446655440000 \
+  -H "Authorization: Bearer $TOKEN"
+```
+</CodeGroup>
+
+**DELETE** `/api/agents/:id`
+
+---
+
+## Agent WebSocket Connection
+
+Establish WebSocket connection from agent to server.
+
+**GET** `/api/agents/:id/ws`
+
+### Authentication
+
+Provide token via one of:
+
+<CodeGroup>
+```javascript Authorization Header
+const ws = new WebSocket('wss://api.rexec.sh/api/agents/AGENT_ID/ws', {
+  headers: {
+    'Authorization': 'Bearer rexec_token'
+  }
+});
+```
+
+```javascript Subprotocol
+const ws = new WebSocket('wss://api.rexec.sh/api/agents/AGENT_ID/ws', 
+  ['rexec.v1', 'rexec.token.rexec_token']
+);
+```
+
+```javascript Query Parameter
+const ws = new WebSocket('wss://api.rexec.sh/api/agents/AGENT_ID/ws?token=rexec_token');
+```
+</CodeGroup>
+
+### Agent Headers (Optional)
+
+Provide system information during connection:
+
+- `X-Agent-OS`: Operating system
+- `X-Agent-Arch`: Architecture
+- `X-Agent-Shell`: Shell path
+- `X-Agent-Distro`: Distribution name
+
+### WebSocket Protocol
+
+#### Messages from Server → Agent
+
+<ParamField path="shell_start" type="object">
+  Start a shell session
+  ```json
+  {
+    "type": "shell_start",
+    "data": {
+      "session_id": "main",
+      "new_session": false
+    }
+  }
+  ```
+</ParamField>
+
+<ParamField path="shell_input" type="object">
+  User terminal input
+  ```json
+  {
+    "type": "shell_input",
+    "data": {
+      "session_id": "main",
+      "data": [98, 97, 115, 104]  // byte array
+    }
+  }
+  ```
+</ParamField>
+
+<ParamField path="shell_resize" type="object">
+  Terminal resize event
+  ```json
+  {
+    "type": "shell_resize",
+    "data": {
+      "session_id": "main",
+      "cols": 120,
+      "rows": 30
+    }
+  }
+  ```
+</ParamField>
+
+<ParamField path="shell_stop" type="object">
+  Stop all shell sessions
+  ```json
+  {
+    "type": "shell_stop"
+  }
+  ```
+</ParamField>
+
+<ParamField path="shell_stop_session" type="object">
+  Stop specific session
+  ```json
+  {
+    "type": "shell_stop_session",
+    "data": {
+      "session_id": "split-abc123"
+    }
+  }
+  ```
+</ParamField>
+
+#### Messages from Agent → Server
+
+<ParamField path="shell_output" type="object">
+  Terminal output data
+  ```json
+  {
+    "type": "shell_output",
+    "data": {
+      "session_id": "main",
+      "data": [72, 101, 108, 108, 111]  // byte array
+    }
+  }
+  ```
+</ParamField>
+
+<ParamField path="shell_starting" type="object">
+  Shell is starting
+  ```json
+  {
+    "type": "shell_starting"
+  }
+  ```
+</ParamField>
+
+<ParamField path="shell_started" type="object">
+  Shell successfully started
+  ```json
+  {
+    "type": "shell_started"
+  }
+  ```
+</ParamField>
+
+<ParamField path="shell_stopped" type="object">
+  Shell has stopped
+  ```json
+  {
+    "type": "shell_stopped"
+  }
+  ```
+</ParamField>
+
+<ParamField path="shell_error" type="object">
+  Shell error occurred
+  ```json
+  {
+    "type": "shell_error",
+    "data": "error message"
+  }
+  ```
+</ParamField>
+
+<ParamField path="system_info" type="object">
+  System information update (sent once on connect)
+  ```json
+  {
+    "type": "system_info",
+    "data": {
+      "hostname": "prod-server-01",
+      "num_cpu": 8,
+      "memory": {
+        "total": 16000000000,
+        "available": 8000000000
+      },
+      "disk": {
+        "total": 500000000000,
+        "available": 250000000000
+      },
+      "region": "us-east-1"
+    }
+  }
+  ```
+</ParamField>
+
+<ParamField path="stats" type="object">
+  Real-time resource statistics (sent periodically)
+  ```json
+  {
+    "type": "stats",
+    "data": {
+      "cpu_usage": 45.2,
+      "memory_usage": 8589934592,
+      "memory_limit": 16000000000,
+      "disk_usage": 250000000000,
+      "disk_limit": 500000000000,
+      "network_rx": 1024000,
+      "network_tx": 512000
+    }
+  }
+  ```
+</ParamField>
+
+<ParamField path="pong" type="object">
+  Heartbeat response
+  ```json
+  {
+    "type": "pong"
+  }
+  ```
+</ParamField>
+
+### Heartbeat Protocol
+
+- Server sends WebSocket `PingMessage` every 15 seconds
+- Agent must respond with `PongMessage` (WebSocket-level)
+- Agent can also send JSON `{"type": "pong"}` message
+- Connection timeout: 45 seconds without pong
+
+---
+
+## User Terminal Connection
+
+Users connect to agents via WebSocket.
+
+**GET** `/api/agents/:id/terminal`
+
+### Query Parameters
+
+<ParamField query="id" type="string">
+  Client connection ID (stable across reconnects)
+</ParamField>
+
+<ParamField query="newSession" type="boolean">
+  If `true`, creates a new split session
+</ParamField>
+
+### Session Types
+
+- **Main Session**: `newSession=false` → session ID = `"main"`
+- **Split Session**: `newSession=true` → session ID = `"split-{connection_id}"`
+
+### User → Agent Messages
+
+<CodeGroup>
+```json Input (JSON)
+{
+  "type": "input",
+  "data": "ls -la\n"
+}
+```
+
+```json Input (Binary)
+// Send raw bytes as WebSocket BinaryMessage
+```
+
+```json Resize
+{
+  "type": "resize",
+  "cols": 120,
+  "rows": 30
+}
+```
+
+```json Execute Command
+{
+  "type": "exec",
+  "data": {
+    "command": "whoami"
+  }
+}
+```
+</CodeGroup>
+
+### Agent → User Messages
+
+<CodeGroup>
+```json Output
+{
+  "type": "output",
+  "data": "hello world"
+}
+```
+
+```json Stats
+{
+  "type": "stats",
+  "data": {
+    "cpu_usage": 45.2,
+    "memory_usage": 8589934592
+  }
+}
+```
+</CodeGroup>
+
+---
+
+## Get Agent Status
+
+Get real-time agent status and statistics.
+
+**GET** `/api/agents/:id/status`
+
+### Response
+
+```json Online Agent
+{
+  "status": "online",
+  "connected_at": "2024-01-15T14:00:00Z",
+  "last_ping": "2024-01-15T14:05:30Z",
+  "sessions": 2,
+  "os": "linux",
+  "arch": "amd64",
+  "system_info": {
+    "hostname": "prod-server-01",
+    "num_cpu": 8,
+    "memory": {
+      "total": 16000000000,
+      "available": 8000000000
+    }
+  },
+  "stats": {
+    "cpu_usage": 45.2,
+    "memory_usage": 8589934592
+  }
+}
+```
+
+```json Offline Agent
+{
+  "status": "offline"
+}
+```
+
+---
+
+## Complete Agent Implementation Example
+
+<CodeGroup>
+```go Go Agent
+package main
+
+import (
+    "encoding/json"
+    "log"
+    "time"
+    
+    "github.com/gorilla/websocket"
+)
+
+type Message struct {
+    Type string          `json:"type"`
+    Data json.RawMessage `json:"data"`
+}
+
+func main() {
+    agentID := "550e8400-e29b-41d4-a716-446655440000"
+    token := "rexec_1234567890abcdef"
+    
+    header := http.Header{}
+    header.Set("Authorization", "Bearer "+token)
+    header.Set("X-Agent-OS", "linux")
+    header.Set("X-Agent-Arch", "amd64")
+    header.Set("X-Agent-Shell", "/bin/bash")
+    
+    url := fmt.Sprintf("wss://api.rexec.sh/api/agents/%s/ws", agentID)
+    conn, _, err := websocket.DefaultDialer.Dial(url, header)
+    if err != nil {
+        log.Fatal(err)
+    }
+    defer conn.Close()
+    
+    // Send system info
+    systemInfo := map[string]interface{}{
+        "hostname": "prod-server-01",
+        "num_cpu": 8,
+        "memory": map[string]interface{}{
+            "total": 16000000000,
+            "available": 8000000000,
+        },
+    }
+    conn.WriteJSON(Message{
+        Type: "system_info",
+        Data: json.RawMessage(systemInfo),
+    })
+    
+    // Handle messages
+    for {
+        var msg Message
+        if err := conn.ReadJSON(&msg); err != nil {
+            log.Println("Read error:", err)
+            break
+        }
+        
+        switch msg.Type {
+        case "shell_start":
+            // Start PTY and shell process
+            log.Println("Starting shell")
+            
+        case "shell_input":
+            // Write to PTY stdin
+            
+        case "shell_resize":
+            // Resize PTY
+        }
+    }
+}
+```
+</CodeGroup>

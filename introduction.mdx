@@ -1,0 +1,195 @@
+---
+title: Rexec documentation
+description: Instantly-available, network-isolated Linux terminals in the cloud with first-class container management, SSH access, and agent connectivity
+mode: custom
+---
+
+<div className="relative overflow-hidden dark:bg-[#0f1117] bg-white py-20">
+  <div className="absolute inset-0 dark:bg-gradient-to-br dark:from-[#04f040]/10 dark:via-transparent dark:to-[#04651e]/5 bg-gradient-to-br from-[#04651e]/5 via-transparent to-[#04f040]/10"></div>
+  <div className="relative max-w-7xl mx-auto px-6 lg:px-8">
+    <div className="lg:grid lg:grid-cols-12 lg:gap-8 items-center">
+      <div className="lg:col-span-7">
+        <h1 className="text-5xl sm:text-6xl lg:text-7xl font-bold dark:text-white text-gray-900 mb-6">
+          Terminal as a Service
+        </h1>
+        <p className="text-lg sm:text-xl dark:text-gray-300 text-gray-600 mb-8 max-w-2xl">
+          Rexec gives you instantly-available, network-isolated Linux terminals in the cloud. Create disposable sandboxes, connect your own machines, and collaborate in real-time—all from your browser.
+        </p>
+        <div className="flex flex-wrap gap-4">
+          <a 
+            href="/quickstart" 
+            className="inline-flex items-center px-6 py-3 rounded-lg font-semibold text-white transition-all hover:opacity-90 no-underline"
+            style={{ backgroundColor: '#04f040' }}
+          >
+            Get started
+            <svg className="ml-2 w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+            </svg>
+          </a>
+          <a 
+            href="/api/containers/overview" 
+            className="inline-flex items-center px-6 py-3 rounded-lg font-semibold dark:text-white text-gray-900 dark:bg-white/10 bg-gray-100 dark:border-white/20 border-gray-200 border transition-all dark:hover:bg-white/20 hover:bg-gray-200 no-underline"
+          >
+            API reference
+          </a>
+        </div>
+      </div>
+      <div className="hidden lg:block lg:col-span-5 mt-12 lg:mt-0">
+        <div className="relative dark:bg-[#1a1d27] bg-gray-50 rounded-2xl p-6 dark:border-[#27272a] border-gray-200 border shadow-2xl">
+          <div className="flex items-center gap-2 mb-4 pb-3 dark:border-b dark:border-[#27272a] border-b border-gray-200">
+            <div className="w-3 h-3 rounded-full bg-red-500"></div>
+            <div className="w-3 h-3 rounded-full bg-yellow-500"></div>
+            <div className="w-3 h-3 rounded-full" style={{ backgroundColor: '#04f040' }}></div>
+            <span className="ml-2 text-sm dark:text-gray-400 text-gray-600 font-mono">terminal</span>
+          </div>
+          <pre className="text-sm dark:text-gray-300 text-gray-700 font-mono leading-relaxed">
+            <code>
+              <span className="dark:text-gray-500 text-gray-500">$ </span>rexec create ubuntu:24.04{'\n'}
+              <span style={{ color: '#04f040' }}>✓</span> Container created: swift-lion-742{'\n'}
+              <span style={{ color: '#04f040' }}>✓</span> Terminal ready{'\n'}
+              {'\n'}
+              <span className="dark:text-gray-500 text-gray-500">$ </span>echo "Hello from Rexec!"{'\n'}
+              Hello from Rexec!
+            </code>
+          </pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div className="mt-16 mb-16 max-w-5xl mx-auto px-6">
+  <div className="text-center mb-12">
+    <h2 className="text-3xl font-bold dark:text-white text-gray-900 mb-4">Get started in minutes</h2>
+    <p className="text-lg dark:text-gray-400 text-gray-600 max-w-2xl mx-auto">
+      Create your first cloud terminal or connect your own machine in just a few steps
+    </p>
+  </div>
+
+  <Steps>
+    <Step title="Deploy Rexec">
+      Run Rexec with Docker Compose for instant setup:
+      
+      ```bash
+      git clone https://github.com/brimblehq/rexec.git
+      cd rexec/docker
+      docker compose up --build
+      ```
+      
+      Access the UI at `http://localhost:8080` with default credentials (`admin`/`admin`).
+    </Step>
+    
+    <Step title="Create your first container">
+      From the Rexec dashboard, click **Create Container** and select an image like `ubuntu:24.04`. Your terminal connects instantly via WebSocket.
+      
+      <Tip>Containers are network-isolated by default and destroyed when you close the session.</Tip>
+    </Step>
+    
+    <Step title="Connect via API or SDK">
+      Use the REST API or one of our SDKs to programmatically create and manage terminals:
+      
+      ```bash curl
+      curl -X POST https://your-instance.com/api/containers \
+        -H "Authorization: Bearer YOUR_TOKEN" \
+        -H "Content-Type: application/json" \
+        -d '{"image": "ubuntu:24.04"}'
+      ```
+      
+      <Accordion title="Example response">
+        ```json
+        {
+          "id": "cont_abc123",
+          "name": "swift-lion-742",
+          "image": "ubuntu:24.04",
+          "status": "running",
+          "created_at": "2026-03-04T12:00:00Z"
+        }
+        ```
+      </Accordion>
+    </Step>
+  </Steps>
+</div>
+
+<div className="mt-16 mb-16 max-w-5xl mx-auto px-6">
+  <div className="text-center mb-12">
+    <h2 className="text-3xl font-bold dark:text-white text-gray-900 mb-4">Core features</h2>
+    <p className="text-lg dark:text-gray-400 text-gray-600">
+      Everything you need for on-demand terminal access
+    </p>
+  </div>
+
+  <CardGroup cols={2}>
+    <Card title="Cloud terminals" icon="cloud" href="/features/cloud-terminals">
+      Spin up isolated Linux environments in seconds with Docker. Perfect for testing, demos, and disposable workspaces.
+    </Card>
+    <Card title="Bring your own server" icon="server" href="/features/agent-byos">
+      Install the lightweight Rexec Agent on any machine to access it securely from the browser—no VPN or SSH port exposure needed.
+    </Card>
+    <Card title="Real-time collaboration" icon="users" href="/features/collaboration">
+      Share terminal sessions with your team for pair programming, debugging, or training.
+    </Card>
+    <Card title="Session recording" icon="video" href="/features/session-recording">
+      Record and replay terminal sessions for audit trails, documentation, or debugging.
+    </Card>
+    <Card title="SSH gateway" icon="key" href="/features/ssh-access">
+      Access containers via native SSH clients with built-in key management and gateway support.
+    </Card>
+    <Card title="Secure by default" icon="shield-check" href="/guides/authentication">
+      JWT authentication, MFA support, audit logging, and isolated container networking out of the box.
+    </Card>
+  </CardGroup>
+</div>
+
+<div className="mt-16 mb-16 max-w-5xl mx-auto px-6">
+  <div className="text-center mb-12">
+    <h2 className="text-3xl font-bold dark:text-white text-gray-900 mb-4">Explore by use case</h2>
+  </div>
+
+  <CardGroup cols={3}>
+    <Card title="Deploy with Docker" icon="docker" href="/deployment/docker-compose">
+      Self-host Rexec in minutes
+    </Card>
+    <Card title="API reference" icon="code" href="/api/containers/overview">
+      Integrate with your application
+    </Card>
+    <Card title="SDKs" icon="cube" href="/sdk/introduction">
+      Multi-language SDK support
+    </Card>
+    <Card title="CLI tools" icon="terminal" href="/cli/installation">
+      Command-line interface
+    </Card>
+    <Card title="Authentication" icon="fingerprint" href="/guides/authentication">
+      Secure access control
+    </Card>
+    <Card title="Billing setup" icon="credit-card" href="/guides/billing">
+      Stripe integration
+    </Card>
+  </CardGroup>
+</div>
+
+<div className="mt-20 mb-16 max-w-5xl mx-auto px-6">
+  <div className="dark:bg-gradient-to-br dark:from-[#04651e]/20 dark:to-[#04f040]/10 bg-gradient-to-br from-[#04651e]/5 to-[#04f040]/5 rounded-2xl p-8 md:p-12 text-center dark:border-[#27272a] border-gray-200 border">
+    <h2 className="text-3xl font-bold dark:text-white text-gray-900 mb-4">Ready to get started?</h2>
+    <p className="text-lg dark:text-gray-300 text-gray-600 mb-8 max-w-2xl mx-auto">
+      Deploy your own Rexec instance or dive into the API documentation
+    </p>
+    <div className="flex flex-wrap justify-center gap-4">
+      <a 
+        href="/quickstart" 
+        className="inline-flex items-center px-6 py-3 rounded-lg font-semibold text-white transition-all hover:opacity-90 no-underline"
+        style={{ backgroundColor: '#04f040' }}
+      >
+        Start building
+      </a>
+      <a 
+        href="https://github.com/brimblehq/rexec" 
+        className="inline-flex items-center px-6 py-3 rounded-lg font-semibold dark:text-white text-gray-900 dark:bg-white/10 bg-gray-100 dark:border-white/20 border-gray-200 border transition-all dark:hover:bg-white/20 hover:bg-gray-200 no-underline"
+      >
+        <svg className="mr-2 w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+          <path fillRule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" clipRule="evenodd" />
+        </svg>
+        View on GitHub
+      </a>
+    </div>
+  </div>
+</div>

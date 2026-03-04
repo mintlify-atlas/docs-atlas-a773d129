@@ -1,80 +1,532 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: 'Quickstart'
+description: 'Get started with Rexec in minutes - deploy instantly and create your first terminal'
+icon: 'rocket'
 ---
 
-## Get started in three steps
+<Note>
+  Rexec gives you instantly-available, network-isolated Linux terminals in the cloud. Perfect for development, testing, and secure remote access.
+</Note>
 
-Get your documentation site running locally and make your first customization.
+## Installation Methods
 
-### Step 1: Set up your local environment
+<Steps>
+  <Step title="Choose Your Deployment Method">
+    Select the installation method that best fits your needs:
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
+    <CodeGroup>
+      ```bash Docker Compose (Recommended)
+      # Clone the repository
+      git clone https://github.com/rexec/rexec.git
+      cd rexec/docker
+
+      # Start the stack
+      docker compose up --build
+      ```
+
+      ```bash Manual Setup
+      # Prerequisites: Go 1.22+, Docker Engine, Node.js
+      git clone https://github.com/rexec/rexec.git
+      cd rexec
+
+      # Setup dependencies
+      make setup
+
+      # Run the API server
+      make run
+
+      # In a separate terminal, run the frontend
+      cd frontend
+      npm install
+      npm run dev
+      ```
+
+      ```bash Quick Demo (Guest Mode)
+      # Try Rexec without installation
+      # Visit the hosted demo at:
+      # https://demo.rexec.dev
+      
+      # Guest sessions last 50 hours
+      # No signup required!
+      ```
+    </CodeGroup>
+
+    <Tip>
+      Docker Compose is the fastest way to get started. It includes PostgreSQL, Redis, and all dependencies configured automatically.
+    </Tip>
+  </Step>
+
+  <Step title="Access the Dashboard">
+    Once your deployment is running, open your browser:
+
+    ```
+    http://localhost:8080
+    ```
+
+    **Default Credentials:**
+    - Username: `admin`
+    - Password: `admin`
+
+    <Warning>
+      Change the default password immediately in production! Go to Settings > Profile after logging in.
+    </Warning>
+  </Step>
+
+  <Step title="Create Your First Container">
+    From the dashboard, click **"New Container"** and configure:
+
+    - **Image**: Choose from `ubuntu:24.04`, `alpine:latest`, `node:20`, `python:3.12`, or use a custom image
+    - **Name**: Give it a memorable name (auto-generated if left blank)
+    - **Role**: Select pre-configured environments:
+      - `barebone` - Minimal setup (fastest)
+      - `webdev` - Node.js, npm, yarn
+      - `python` - Python 3, pip, venv
+      - `devops` - kubectl, helm, terraform
+      - `database` - PostgreSQL client, Redis CLI
+
+    Click **Create** and your terminal will be ready in seconds!
+
+    <Tip>
+      Container names are auto-generated using fun combinations like `swift-tiger-42` if you don't specify one.
+    </Tip>
+  </Step>
+
+  <Step title="Connect and Use Your Terminal">
+    Your terminal opens automatically with a full-featured shell:
+
+    ```bash
+    # Try some commands
+    echo "Hello from Rexec!"
     
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
+    # Install packages (Ubuntu example)
+    apt update && apt install -y curl
     
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
-
-### Step 2: Deploy your changes
-
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
+    # Create files (persistent across restarts)
+    echo "data" > /workspace/myfile.txt
     
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+    # Check resources
+    free -h
+    df -h
+    ```
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+    <Note>
+      All data in `/workspace` is persistent across container stops/starts. Other directories are ephemeral.
+    </Note>
+  </Step>
+</Steps>
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+## Docker Compose Configuration
 
-### Step 3: Go live
+The complete `docker-compose.yml` sets up Rexec with all dependencies:
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+```yaml docker-compose.yml
+version: "3.8"
 
-## Next steps
+services:
+  # Rexec API (connects to remote Docker daemon)
+  rexec:
+    build:
+      context: ../
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+      - "22:22" # SSH Gateway (optional, enable with SSH_GATEWAY_ENABLED=true)
+    environment:
+      - PORT=8080
+      - JWT_SECRET=${JWT_SECRET:-rexec-dev-secret-change-me}
+      - DATABASE_URL=postgres://rexec:${POSTGRES_PASSWORD:-rexec_dev_password}@postgres:5432/rexec?sslmode=disable
+      - REDIS_URL=redis://redis:6379
+      # Remote Docker daemon configuration
+      - DOCKER_HOST=${DOCKER_HOST}
+      - DOCKER_TLS_VERIFY=${DOCKER_TLS_VERIFY:-1}
+      - DOCKER_CA_CERT=${DOCKER_CA_CERT}
+      - DOCKER_CLIENT_CERT=${DOCKER_CLIENT_CERT}
+      - DOCKER_CLIENT_KEY=${DOCKER_CLIENT_KEY}
+      # SSH Gateway configuration
+      - SSH_GATEWAY_ENABLED=${SSH_GATEWAY_ENABLED:-false}
+      - SSH_GATEWAY_HOST_KEY=/app/.ssh/host_key
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    volumes:
+      - recordings-data:/app/recordings
+      - ssh-keys:/app/.ssh # SSH host keys (persistent)
+    restart: unless-stopped
+    networks:
+      - rexec-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
 
-Now that you have your docs running, explore these key features:
+  # Redis for session management
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - redis-data:/data
+    restart: unless-stopped
+    networks:
+      - rexec-network
+
+  # PostgreSQL for user data
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_USER=rexec
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-rexec_dev_password}
+      - POSTGRES_DB=rexec
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rexec -d rexec"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - rexec-network
+
+volumes:
+  redis-data:
+  postgres-data:
+  recordings-data:
+  ssh-keys:
+
+networks:
+  rexec-network:
+    driver: bridge
+```
+
+## Using the API
+
+Rexec provides a REST API for programmatic container management.
+
+### Authentication
+
+First, obtain an API token:
+
+```bash
+curl -X POST http://localhost:8080/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "admin@example.com",
+    "password": "admin"
+  }'
+```
+
+Response:
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "user": {
+    "id": "user-123",
+    "email": "admin@example.com"
+  }
+}
+```
+
+### Create a Container
+
+```bash
+curl -X POST http://localhost:8080/api/containers \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "image": "ubuntu:24.04",
+    "name": "api-sandbox",
+    "role": "webdev",
+    "shell": {
+      "enhanced": true,
+      "theme": "dracula",
+      "use_tmux": false
+    },
+    "memory_mb": 2048,
+    "cpu_shares": 1024,
+    "disk_mb": 8192
+  }'
+```
+
+Response:
+```json
+{
+  "id": "abc123def456",
+  "name": "api-sandbox",
+  "image": "ubuntu:24.04",
+  "status": "creating",
+  "async": true,
+  "message": "Container is being created. This may take a moment if the image needs to be pulled.",
+  "resources": {
+    "memory_mb": 2048,
+    "cpu_shares": 1024,
+    "disk_mb": 8192
+  }
+}
+```
+
+### List Containers
+
+```bash
+curl -X GET http://localhost:8080/api/containers \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+### Execute Commands
+
+Connect to the WebSocket terminal endpoint:
+
+```
+ws://localhost:8080/ws/terminal/{containerId}?token=YOUR_TOKEN
+```
+
+### Manage Container Lifecycle
+
+<CodeGroup>
+  ```bash Start Container
+  curl -X POST http://localhost:8080/api/containers/{id}/start \
+    -H "Authorization: Bearer YOUR_TOKEN"
+  ```
+
+  ```bash Stop Container
+  curl -X POST http://localhost:8080/api/containers/{id}/stop \
+    -H "Authorization: Bearer YOUR_TOKEN"
+  ```
+
+  ```bash Delete Container
+  curl -X DELETE http://localhost:8080/api/containers/{id} \
+    -H "Authorization: Bearer YOUR_TOKEN"
+  ```
+
+  ```bash Update Settings
+  curl -X PATCH http://localhost:8080/api/containers/{id}/settings \
+    -H "Authorization: Bearer YOUR_TOKEN" \
+    -H "Content-Type: application/json" \
+    -d '{
+      "name": "renamed-container",
+      "memory_mb": 4096,
+      "cpu_shares": 2048,
+      "disk_mb": 16384
+    }'
+  ```
+</CodeGroup>
+
+## Using the SDKs
+
+Rexec provides official SDKs for multiple languages.
+
+### Go SDK
+
+Install:
+```bash
+go get github.com/PipeOpsHQ/rexec-go
+```
+
+Example:
+```go
+package main
+
+import (
+    "context"
+    "fmt"
+    "log"
+
+    rexec "github.com/PipeOpsHQ/rexec-go"
+)
+
+func main() {
+    // Create client
+    client := rexec.NewClient("https://your-rexec-instance.com", "your-api-token")
+
+    ctx := context.Background()
+
+    // Create a container
+    container, err := client.Containers.Create(ctx, &rexec.CreateContainerRequest{
+        Image: "ubuntu:24.04",
+        Name:  "my-sandbox",
+    })
+    if err != nil {
+        log.Fatal(err)
+    }
+    fmt.Printf("Created container: %s\n", container.ID)
+
+    // Connect to terminal
+    term, err := client.Terminal.Connect(ctx, container.ID)
+    if err != nil {
+        log.Fatal(err)
+    }
+    defer term.Close()
+
+    // Send a command
+    term.Write([]byte("echo 'Hello from Rexec!'\n"))
+
+    // Read output
+    output, _ := term.Read()
+    fmt.Printf("Output: %s\n", output)
+
+    // Clean up
+    client.Containers.Delete(ctx, container.ID)
+}
+```
+
+### JavaScript/TypeScript SDK
+
+Install:
+```bash
+npm install @pipeopshq/rexec
+```
+
+Example:
+```typescript
+import { RexecClient } from '@pipeopshq/rexec';
+
+const client = new RexecClient({
+  baseURL: 'https://your-rexec-instance.com',
+  token: 'your-api-token'
+});
+
+// Create a container
+const container = await client.containers.create({
+  image: 'ubuntu:24.04',
+  name: 'my-sandbox'
+});
+
+console.log(`Created container: ${container.id}`);
+
+// Connect to terminal
+const terminal = await client.terminal.connect(container.id);
+
+terminal.onData((data) => {
+  console.log('Output:', data);
+});
+
+terminal.write('echo "Hello from Rexec!"\n');
+
+// Clean up
+await client.containers.delete(container.id);
+```
+
+### Integration with xterm.js
+
+For web applications, integrate with xterm.js:
+
+```typescript
+import { Terminal } from 'xterm';
+import { RexecClient } from '@pipeopshq/rexec';
+
+const xterm = new Terminal();
+xterm.open(document.getElementById('terminal'));
+
+const client = new RexecClient({
+  baseURL: 'https://your-rexec-instance.com',
+  token: 'your-api-token'
+});
+
+const container = await client.containers.create({ image: 'ubuntu:24.04' });
+const rexecTerminal = await client.terminal.connect(container.id, {
+  cols: xterm.cols,
+  rows: xterm.rows
+});
+
+// Connect xterm to rexec terminal
+rexecTerminal.onData((data) => {
+  xterm.write(data);
+});
+
+xterm.onData((data) => {
+  rexecTerminal.write(data);
+});
+
+xterm.onResize(({ cols, rows }) => {
+  rexecTerminal.resize(cols, rows);
+});
+```
+
+## Configuration
+
+Rexec is configured via environment variables:
+
+| Variable | Description | Default |
+|----------|-------------|----------|
+| `PORT` | API listen port | `8080` |
+| `DATABASE_URL` | PostgreSQL connection string | `postgres://...` |
+| `JWT_SECRET` | **Required.** Secret for signing auth tokens | (Random if unset) |
+| `REDIS_URL` | Redis connection string | `redis://localhost:6379` |
+| `GIN_MODE` | Web framework mode (`debug` or `release`) | `debug` |
+| `DOCKER_HOST` | Remote Docker daemon address | (Uses local Docker socket) |
+| `SSH_GATEWAY_ENABLED` | Enable SSH gateway on port 22 | `false` |
+| `S3_BUCKET` | S3 bucket for storing session recordings | (Optional) |
+| `S3_REGION` | S3 region | `us-east-1` |
+
+<Tip>
+  Create a `.env` file in the project root to set these variables. See `.env.example` for a complete list.
+</Tip>
+
+## Next Steps
 
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Connect Your Machines" icon="server" href="/guides/agents">
+    Install the Rexec Agent on your infrastructure for secure remote access
+  </Card>
+  <Card title="Session Recording" icon="video" href="/features/session-recording">
+    Record and replay terminal sessions for documentation
+  </Card>
+  <Card title="API Reference" icon="code" href="/api/containers/overview">
+    Explore the complete API documentation
+  </Card>
+  <Card title="Security" icon="shield" href="/guides/authentication">
+    Learn about MFA, audit logging, and security features
+  </Card>
 </CardGroup>
 
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Container creation fails with 'image pull' error">
+    This usually means Docker couldn't pull the image. Check:
+    - Docker daemon is running: `docker ps`
+    - Internet connectivity: `docker pull ubuntu:24.04`
+    - Docker Hub rate limits (use authenticated pulls)
+    - Custom image names are valid: `registry.example.com/image:tag`
+  </Accordion>
+
+  <Accordion title="Can't connect to terminal WebSocket">
+    Verify:
+    - Container status is `running`: Check dashboard or API
+    - WebSocket proxy configuration (if behind nginx/traefik)
+    - JWT token is valid and not expired
+    - Firewall allows WebSocket connections on port 8080
+  </Accordion>
+
+  <Accordion title="Database connection errors">
+    Ensure PostgreSQL is healthy:
+    ```bash
+    docker compose logs postgres
+    docker compose exec postgres pg_isready -U rexec
+    ```
+    
+    Check `DATABASE_URL` format:
+    ```
+    postgres://user:password@host:5432/database?sslmode=disable
+    ```
+  </Accordion>
+
+  <Accordion title="Out of memory errors">
+    Containers have resource limits based on your tier:
+    - Free: 2GB RAM, 2 vCPU
+    - Pro: 4GB RAM, 4 vCPU
+    - Enterprise: Custom limits
+
+    Upgrade your plan or adjust limits in container settings.
+  </Accordion>
+</AccordionGroup>
+
+## Community & Support
+
+Need help? Join the community:
+
+- **GitHub**: [github.com/PipeOpsHQ/rexec](https://github.com/PipeOpsHQ/rexec)
+- **Issues**: [Report bugs](https://github.com/PipeOpsHQ/rexec/issues)
+- **Discussions**: [Ask questions](https://github.com/PipeOpsHQ/rexec/discussions)

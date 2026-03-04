@@ -1,0 +1,406 @@
+---
+title: "Create Container"
+api: "POST /api/containers"
+description: "Create a new sandboxed Linux container"
+---
+
+## Endpoint
+
+```
+POST /api/containers
+```
+
+Creates a new container with the specified configuration. Container creation is asynchronous - the API returns immediately with a `creating` status, and the container becomes `running` once initialization completes.
+
+## Request Headers
+
+<ParamField header="Authorization" type="string" required>
+  Bearer token for authentication
+  
+  ```
+  Bearer YOUR_API_TOKEN
+  ```
+</ParamField>
+
+<ParamField header="Content-Type" type="string" required>
+  Must be `application/json`
+</ParamField>
+
+## Request Body
+
+<ParamField body="image" type="string" required>
+  Base image to use for the container. Supported values:
+  - `ubuntu:24.04` - Ubuntu 24.04 LTS
+  - `debian:bookworm` - Debian 12
+  - `alpine:latest` - Alpine Linux
+  - `archlinux:latest` - Arch Linux
+  - `custom` - Use a custom Docker image (requires `custom_image` field)
+</ParamField>
+
+<ParamField body="name" type="string">
+  Container name (1-64 characters, alphanumeric and hyphens only). Auto-generated if not provided (e.g., "swift-lion-742").
+</ParamField>
+
+<ParamField body="custom_image" type="string">
+  Required when `image` is "custom". Specify a valid Docker image reference (e.g., "node:20-alpine", "python:3.11").
+</ParamField>
+
+<ParamField body="role" type="string">
+  Pre-configured development environment. Options:
+  - `node` - Node.js development (nvm, npm, yarn)
+  - `python` - Python development (pyenv, pip, poetry)
+  - `go` - Go development tools
+  - `rust` - Rust toolchain
+  - `devops` - Docker, kubectl, terraform, ansible
+  - `barebone` - Minimal setup, fastest startup
+  
+  Leave empty for a basic shell environment.
+</ParamField>
+
+<ParamField body="shell" type="object">
+  Shell customization options
+  
+  <Expandable title="Shell Configuration">
+    <ParamField body="shell.enhanced" type="boolean" default="true">
+      Enable oh-my-zsh with plugins and themes
+    </ParamField>
+    
+    <ParamField body="shell.theme" type="string" default="rexec">
+      Zsh theme: `rexec`, `minimal`, or `powerlevel10k`
+    </ParamField>
+    
+    <ParamField body="shell.autosuggestions" type="boolean" default="true">
+      Enable command autosuggestions
+    </ParamField>
+    
+    <ParamField body="shell.syntax_highlight" type="boolean" default="true">
+      Enable syntax highlighting
+    </ParamField>
+    
+    <ParamField body="shell.history_search" type="boolean" default="true">
+      Enable history substring search
+    </ParamField>
+    
+    <ParamField body="shell.git_aliases" type="boolean" default="true">
+      Enable git command shortcuts
+    </ParamField>
+    
+    <ParamField body="shell.system_stats" type="boolean" default="true">
+      Show system statistics on login
+    </ParamField>
+    
+    <ParamField body="shell.use_tmux" type="boolean" default="false">
+      Enable tmux session persistence
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ParamField body="memory_mb" type="integer">
+  Memory limit in MB (256-4096 for free tier, higher for paid tiers). Defaults to tier limit if not specified.
+</ParamField>
+
+<ParamField body="cpu_shares" type="integer">
+  CPU allocation in millicores (250-4000, where 1000 = 1 CPU core). Defaults to tier limit if not specified.
+</ParamField>
+
+<ParamField body="disk_mb" type="integer">
+  Disk quota in MB (1024-16384 for free tier). Defaults to tier limit if not specified.
+</ParamField>
+
+## Response
+
+<ResponseField name="id" type="string">
+  Unique container identifier (database ID during creation, Docker ID once running)
+</ResponseField>
+
+<ResponseField name="db_id" type="string">
+  Database record identifier
+</ResponseField>
+
+<ResponseField name="user_id" type="string">
+  Owner user ID
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Container name
+</ResponseField>
+
+<ResponseField name="image" type="string">
+  Base image used
+</ResponseField>
+
+<ResponseField name="role" type="string">
+  Development role (if specified)
+</ResponseField>
+
+<ResponseField name="status" type="string">
+  Current status: `creating`, `running`, `stopped`, or `error`
+</ResponseField>
+
+<ResponseField name="created_at" type="string">
+  ISO 8601 timestamp of creation
+</ResponseField>
+
+<ResponseField name="async" type="boolean">
+  Always `true` - indicates asynchronous creation
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  Human-readable status message
+</ResponseField>
+
+<ResponseField name="resources" type="object">
+  <Expandable title="Resource Configuration">
+    <ResponseField name="resources.memory_mb" type="integer">
+      Allocated memory in MB
+    </ResponseField>
+    
+    <ResponseField name="resources.cpu_shares" type="integer">
+      Allocated CPU in millicores
+    </ResponseField>
+    
+    <ResponseField name="resources.disk_mb" type="integer">
+      Disk quota in MB
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="expires_at" type="string">
+  (Free/Guest users only) ISO 8601 timestamp when session expires
+</ResponseField>
+
+<ResponseField name="session_limit_seconds" type="integer">
+  (Free/Guest users only) Remaining session time in seconds
+</ResponseField>
+
+## Status Codes
+
+- **202 Accepted** - Container creation started successfully
+- **400 Bad Request** - Invalid parameters (e.g., invalid image, name format)
+- **401 Unauthorized** - Missing or invalid API token
+- **403 Forbidden** - Container limit reached or insufficient permissions
+- **409 Conflict** - Container name already exists
+- **500 Internal Server Error** - Server-side error
+
+## Error Responses
+
+<ResponseField name="error" type="string">
+  Error message describing what went wrong
+</ResponseField>
+
+<ResponseField name="current" type="integer">
+  (For limit errors) Current number of containers
+</ResponseField>
+
+<ResponseField name="limit" type="integer">
+  (For limit errors) Maximum containers allowed
+</ResponseField>
+
+<ResponseField name="tier" type="string">
+  (For limit errors) Your current subscription tier
+</ResponseField>
+
+<ResponseField name="supported_images" type="array">
+  (For image errors) List of supported image names
+</ResponseField>
+
+## Examples
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://your-rexec-instance.com/api/containers \
+  -H "Authorization: Bearer YOUR_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "image": "ubuntu:24.04",
+    "name": "dev-environment",
+    "role": "node",
+    "memory_mb": 2048,
+    "cpu_shares": 2000,
+    "shell": {
+      "enhanced": true,
+      "theme": "rexec",
+      "use_tmux": true
+    }
+  }'
+```
+
+```go Go SDK
+package main
+
+import (
+    "context"
+    "fmt"
+    "log"
+
+    "github.com/rexec/rexec/sdk/go"
+)
+
+func main() {
+    client := rexec.NewClient(
+        "https://your-rexec-instance.com",
+        "YOUR_API_TOKEN",
+    )
+
+    container, err := client.Containers.Create(context.Background(), &rexec.CreateContainerRequest{
+        Name:  "dev-environment",
+        Image: "ubuntu:24.04",
+        Labels: map[string]string{
+            "role": "node",
+        },
+    })
+    if err != nil {
+        log.Fatal(err)
+    }
+
+    fmt.Printf("Container created: %s (status: %s)\n", container.Name, container.Status)
+}
+```
+
+```javascript JavaScript/TypeScript
+import { RexecClient } from '@rexec/sdk';
+
+const client = new RexecClient({
+  baseURL: 'https://your-rexec-instance.com',
+  token: 'YOUR_API_TOKEN'
+});
+
+const container = await client.containers.create({
+  image: 'ubuntu:24.04',
+  name: 'dev-environment',
+  role: 'node',
+  memory_mb: 2048,
+  cpu_shares: 2000,
+  shell: {
+    enhanced: true,
+    theme: 'rexec',
+    use_tmux: true
+  }
+});
+
+console.log(`Container created: ${container.name} (${container.status})`);
+```
+
+```python Python
+import requests
+
+url = "https://your-rexec-instance.com/api/containers"
+headers = {
+    "Authorization": "Bearer YOUR_API_TOKEN",
+    "Content-Type": "application/json"
+}
+data = {
+    "image": "ubuntu:24.04",
+    "name": "dev-environment",
+    "role": "node",
+    "memory_mb": 2048,
+    "cpu_shares": 2000,
+    "shell": {
+        "enhanced": True,
+        "theme": "rexec",
+        "use_tmux": True
+    }
+}
+
+response = requests.post(url, json=data, headers=headers)
+container = response.json()
+print(f"Container created: {container['name']} ({container['status']})")
+```
+
+</CodeGroup>
+
+## Response Examples
+
+### Success Response (202 Accepted)
+
+```json
+{
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "db_id": "550e8400-e29b-41d4-a716-446655440000",
+  "user_id": "usr_123abc",
+  "name": "dev-environment",
+  "image": "ubuntu:24.04",
+  "role": "node",
+  "status": "creating",
+  "created_at": "2024-01-15T10:30:00Z",
+  "async": true,
+  "message": "Container is being created. This may take a moment if the image needs to be pulled.",
+  "resources": {
+    "memory_mb": 2048,
+    "cpu_shares": 2000,
+    "disk_mb": 10240
+  }
+}
+```
+
+### Container Limit Error (403)
+
+```json
+{
+  "error": "container limit reached",
+  "current": 5,
+  "limit": 5,
+  "tier": "free",
+  "message": "Upgrade your plan to create more containers"
+}
+```
+
+### Invalid Image Error (400)
+
+```json
+{
+  "error": "unsupported image type",
+  "supported_images": [
+    "ubuntu:24.04",
+    "debian:bookworm",
+    "alpine:latest",
+    "archlinux:latest",
+    "custom"
+  ]
+}
+```
+
+## WebSocket Progress Updates
+
+For real-time creation progress, connect to the WebSocket events endpoint:
+
+```
+wss://your-rexec-instance.com/ws/events?token=YOUR_API_TOKEN
+```
+
+You'll receive progress events:
+
+```json
+{
+  "type": "container_progress",
+  "data": {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "stage": "pulling",
+    "message": "Pulling image...",
+    "progress": 15
+  }
+}
+```
+
+Progress stages: `validating` → `pulling` → `creating` → `starting` → `configuring` → `ready`
+
+## Notes
+
+<Note>
+  **Async Creation**: Container creation is asynchronous to prevent timeout issues. The API returns immediately with `status: "creating"`. Use WebSocket events or poll the [Get Container](/api/containers/list) endpoint to monitor progress.
+</Note>
+
+<Warning>
+  **macOS Containers**: `macos` and `macos-legacy` images require Enterprise tier or admin permissions.
+</Warning>
+
+<Info>
+  **Resource Limits**: Requested resources are validated against your tier limits. Values exceeding limits are automatically clamped to the maximum allowed.
+</Info>
+
+## See Also
+
+- [List Containers](/api/containers/list) - Check container status
+- [Container Management](/api/containers/manage) - Start, stop, and delete operations
+- [Terminal API](/api/terminal/websocket) - Connect to container terminals

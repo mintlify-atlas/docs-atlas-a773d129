@@ -1,0 +1,542 @@
+---
+title: 'File Operations'
+description: 'Upload, download, and manage files in containers'
+icon: 'file'
+---
+
+The File Operations API provides endpoints for managing files within running containers.
+
+## Upload File
+
+Upload a file to a container.
+
+<CodeGroup>
+```bash cURL
+curl -X POST "https://api.rexec.sh/api/files/abc123?path=/home/user/" \
+  -H "Authorization: Bearer $TOKEN" \
+  -F "file=@/path/to/local/file.txt"
+```
+
+```javascript JavaScript
+const formData = new FormData();
+formData.append('file', fileInput.files[0]);
+
+fetch('https://api.rexec.sh/api/files/abc123?path=/home/user/', {
+  method: 'POST',
+  headers: {
+    'Authorization': `Bearer ${token}`
+  },
+  body: formData
+});
+```
+</CodeGroup>
+
+**POST** `/api/files/:containerID`
+
+### Path Parameters
+
+<ParamField path="containerID" type="string" required>
+  Docker container ID (short or full)
+</ParamField>
+
+### Query Parameters
+
+<ParamField query="path" type="string" default="/home/user/">
+  Destination directory path in container
+</ParamField>
+
+### Request Body
+
+<ParamField body="file" type="file" required>
+  File to upload (multipart/form-data)
+</ParamField>
+
+### Validation
+
+- **Max File Size**: 100 MB
+- **Filename Restrictions**: No path traversal (`..`, `/`)
+- **Container State**: Must be running
+- **Ownership**: Must own the container
+
+### Response
+
+<ResponseField name="message" type="string">
+  Success message
+</ResponseField>
+
+<ResponseField name="filename" type="string">
+  Sanitized filename
+</ResponseField>
+
+<ResponseField name="path" type="string">
+  Full path in container
+</ResponseField>
+
+<ResponseField name="size" type="number">
+  File size in bytes
+</ResponseField>
+
+```json Response Example
+{
+  "message": "file uploaded successfully",
+  "filename": "script.sh",
+  "path": "/home/user/script.sh",
+  "size": 2048
+}
+```
+
+### Upload Implementation
+
+The upload process:
+
+1. **Stream TAR Archive**: File is streamed as TAR to avoid memory buffering
+2. **Docker CopyToContainer**: Uses Docker SDK's native copy operation
+3. **Touch Container**: Updates last-used timestamp
+
+<CodeGroup>
+```go Internal Implementation
+// Create TAR stream
+pr, pw := io.Pipe()
+tw := tar.NewWriter(pw)
+
+go func() {
+    defer pw.Close()
+    defer tw.Close()
+    
+    hdr := &tar.Header{
+        Name:    filename,
+        Mode:    0644,
+        Size:    header.Size,
+        ModTime: time.Now(),
+    }
+    
+    tw.WriteHeader(hdr)
+    io.Copy(tw, io.LimitReader(file, header.Size))
+}()
+
+// Copy to container
+client.CopyToContainer(ctx, dockerID, destPath, pr, 
+    container.CopyToContainerOptions{})
+```
+</CodeGroup>
+
+---
+
+## Download File
+
+Download a file from a container.
+
+<CodeGroup>
+```bash cURL
+curl "https://api.rexec.sh/api/files/abc123?path=/home/user/file.txt" \
+  -H "Authorization: Bearer $TOKEN" \
+  -O -J
+```
+
+```javascript JavaScript
+fetch('https://api.rexec.sh/api/files/abc123?path=/home/user/file.txt', {
+  headers: {
+    'Authorization': `Bearer ${token}`
+  }
+})
+  .then(response => response.blob())
+  .then(blob => {
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'file.txt';
+    a.click();
+  });
+```
+</CodeGroup>
+
+**GET** `/api/files/:containerID`
+
+### Path Parameters
+
+<ParamField path="containerID" type="string" required>
+  Docker container ID
+</ParamField>
+
+### Query Parameters
+
+<ParamField query="path" type="string" required>
+  File path in container (must be a file, not directory)
+</ParamField>
+
+### Response Headers
+
+- `Content-Disposition`: `attachment; filename="file.txt"`
+- `Content-Type`: `application/octet-stream`
+- `Content-Length`: File size
+- `X-File-Size`: Total size from stat
+- `X-File-Mode`: File permission mode
+
+### Response Body
+
+Raw file bytes (binary stream)
+
+### Error Responses
+
+<ResponseField name="error" type="string">
+  - `"container not found"` - Invalid container ID
+  - `"access denied"` - Not your container
+  - `"container is not running"` - Container must be running
+  - `"path parameter required"` - Missing path query param
+  - `"file not found"` - File doesn't exist
+  - `"path is a directory"` - Use `/files/list` for directories
+</ResponseField>
+
+---
+
+## List Directory
+
+List files in a container directory.
+
+<CodeGroup>
+```bash cURL
+curl "https://api.rexec.sh/api/files/abc123/list?path=/home/user/" \
+  -H "Authorization: Bearer $TOKEN"
+```
+</CodeGroup>
+
+**GET** `/api/files/:containerID/list`
+
+### Query Parameters
+
+<ParamField query="path" type="string" default="/home/user">
+  Directory path to list
+</ParamField>
+
+### Response
+
+<ResponseField name="path" type="string">
+  Requested directory path
+</ResponseField>
+
+<ResponseField name="files" type="array">
+  Array of file information objects
+</ResponseField>
+
+<ResponseField name="count" type="number">
+  Total number of files/directories
+</ResponseField>
+
+```json Response Example
+{
+  "path": "/home/user/",
+  "files": [
+    {
+      "name": "script.sh",
+      "path": "/home/user/script.sh",
+      "size": 2048,
+      "mode": "-rwxr-xr-x",
+      "mod_time": "2024-01-15T14:30:00Z",
+      "is_dir": false
+    },
+    {
+      "name": "documents",
+      "path": "/home/user/documents",
+      "size": 4096,
+      "mode": "drwxr-xr-x",
+      "mod_time": "2024-01-15T10:00:00Z",
+      "is_dir": true
+    }
+  ],
+  "count": 2
+}
+```
+
+### File Object Schema
+
+<ResponseField name="name" type="string">
+  File or directory name
+</ResponseField>
+
+<ResponseField name="path" type="string">
+  Full path (basePath + name)
+</ResponseField>
+
+<ResponseField name="size" type="number">
+  Size in bytes
+</ResponseField>
+
+<ResponseField name="mode" type="string">
+  Unix file mode (e.g., "-rw-r--r--", "drwxr-xr-x")
+</ResponseField>
+
+<ResponseField name="mod_time" type="string">
+  Last modification time (ISO 8601)
+</ResponseField>
+
+<ResponseField name="is_dir" type="boolean">
+  True if directory, false if file
+</ResponseField>
+
+### Implementation Details
+
+- Uses `ls -la` command via Docker exec
+- Parses both GNU ls and busybox ls formats
+- Filters out `.` and `..` entries
+- Handles filenames with spaces
+- Compatible with minimal containers (busybox)
+
+---
+
+## Delete File
+
+Delete a file or directory from a container.
+
+<CodeGroup>
+```bash cURL
+curl -X DELETE "https://api.rexec.sh/api/files/abc123?path=/home/user/file.txt" \
+  -H "Authorization: Bearer $TOKEN"
+```
+</CodeGroup>
+
+**DELETE** `/api/files/:containerID`
+
+### Query Parameters
+
+<ParamField query="path" type="string" required>
+  File or directory path to delete
+</ParamField>
+
+### Safety Restrictions
+
+Cannot delete system paths:
+- `/`, `/bin`, `/sbin`, `/usr`, `/etc`, `/var`, `/lib`, `/root`
+- Any path under these (except `/home/*`)
+
+### Response
+
+<ResponseField name="message" type="string">
+  Success message
+</ResponseField>
+
+<ResponseField name="path" type="string">
+  Deleted file path
+</ResponseField>
+
+```json Response Example
+{
+  "message": "file deleted successfully",
+  "path": "/home/user/file.txt"
+}
+```
+
+### Implementation
+
+- Uses `rm -rf` command via Docker exec
+- Checks exit code for success/failure
+- Recursively deletes directories
+
+---
+
+## Create Directory
+
+Create a directory in a container.
+
+<CodeGroup>
+```bash cURL
+curl -X POST "https://api.rexec.sh/api/files/abc123/mkdir?path=/home/user/newdir" \
+  -H "Authorization: Bearer $TOKEN"
+```
+</CodeGroup>
+
+**POST** `/api/files/:containerID/mkdir`
+
+### Query Parameters
+
+<ParamField query="path" type="string" required>
+  Directory path to create
+</ParamField>
+
+### Response
+
+<ResponseField name="message" type="string">
+  Success message
+</ResponseField>
+
+<ResponseField name="path" type="string">
+  Created directory path
+</ResponseField>
+
+```json Response Example
+{
+  "message": "directory created successfully",
+  "path": "/home/user/newdir"
+}
+```
+
+### Implementation
+
+- Uses `mkdir -p` command (creates parent directories)
+- Checks exit code for verification
+
+---
+
+## Error Handling
+
+All file operation endpoints follow consistent error patterns:
+
+### Authorization Errors
+
+```json 401 Unauthorized
+{
+  "error": "unauthorized"
+}
+```
+
+```json 403 Forbidden
+{
+  "error": "access denied"
+}
+```
+
+```json 403 System Path
+{
+  "error": "cannot delete system files"
+}
+```
+
+### Resource Errors
+
+```json 404 Not Found
+{
+  "error": "container not found"
+}
+```
+
+```json 404 File Not Found
+{
+  "error": "file not found: /path/to/file"
+}
+```
+
+### Validation Errors
+
+```json 400 Bad Request
+{
+  "error": "path parameter required"
+}
+```
+
+```json 400 File Too Large
+{
+  "error": "file too large (max 100MB)"
+}
+```
+
+```json 400 Invalid Filename
+{
+  "error": "invalid filename"
+}
+```
+
+```json 400 Not Running
+{
+  "error": "container is not running"
+}
+```
+
+```json 400 Directory Error
+{
+  "error": "path is a directory, use /files/list to list contents"
+}
+```
+
+---
+
+## Best Practices
+
+### Upload Large Files
+
+<Tip>
+  Files are streamed to avoid memory issues. The 100MB limit is server-side configurable.
+</Tip>
+
+### Security
+
+<Warning>
+  - Always validate and sanitize user-provided paths
+  - Filenames with `..`, `/` are rejected
+  - System paths are protected from deletion
+  - Only container owners can access files
+</Warning>
+
+### Performance
+
+- **List operations**: Use specific paths instead of listing root
+- **Download**: Use range requests for large files (if implemented)
+- **Upload**: Compress files before upload when possible
+
+### Container State
+
+<Info>
+  All file operations require the container to be in `running` state. Operations will fail with `400 Bad Request` if container is stopped.
+</Info>
+
+---
+
+## Common Use Cases
+
+### Batch File Upload
+
+```javascript
+const files = ['file1.txt', 'file2.txt', 'file3.txt'];
+
+for (const file of files) {
+  const formData = new FormData();
+  formData.append('file', await fetch(file).then(r => r.blob()));
+  
+  await fetch(`https://api.rexec.sh/api/files/${containerID}?path=/home/user/`, {
+    method: 'POST',
+    headers: { 'Authorization': `Bearer ${token}` },
+    body: formData
+  });
+}
+```
+
+### Recursive Directory Download
+
+```javascript
+async function downloadDirectory(containerID, path) {
+  const response = await fetch(
+    `https://api.rexec.sh/api/files/${containerID}/list?path=${path}`,
+    { headers: { 'Authorization': `Bearer ${token}` } }
+  );
+  
+  const { files } = await response.json();
+  
+  for (const file of files) {
+    if (file.is_dir) {
+      await downloadDirectory(containerID, file.path);
+    } else {
+      await downloadFile(containerID, file.path);
+    }
+  }
+}
+```
+
+### File Synchronization
+
+```javascript
+async function syncFiles(containerID, localPath, remotePath) {
+  // List remote files
+  const remoteFiles = await listFiles(containerID, remotePath);
+  
+  // Compare with local
+  const localFiles = await fs.readdir(localPath);
+  
+  // Upload new/modified files
+  for (const file of localFiles) {
+    const remote = remoteFiles.find(f => f.name === file);
+    const local = await fs.stat(path.join(localPath, file));
+    
+    if (!remote || remote.mod_time < local.mtime) {
+      await uploadFile(containerID, path.join(localPath, file), remotePath);
+    }
+  }
+}
+```

@@ -1,0 +1,193 @@
+---
+title: 'CLI Installation'
+description: 'Install the Rexec CLI tool to manage terminals from your local machine'
+---
+
+## Quick Install
+
+The fastest way to install the Rexec CLI is using the installation script:
+
+```bash
+curl -fsSL https://rexec.pipeops.io/install-cli.sh | bash
+```
+
+This script automatically:
+- Detects your platform (Linux, macOS, Windows)
+- Downloads the correct binary for your architecture (amd64/arm64)
+- Installs to `/usr/local/bin`
+- Verifies the installation
+
+## Platform Support
+
+The CLI supports the following platforms:
+
+| OS | Architecture | Binary Name |
+|----|--------------|-------------|
+| Linux | x86_64 (amd64) | `rexec-cli-linux-amd64` |
+| Linux | ARM64 (aarch64) | `rexec-cli-linux-arm64` |
+| macOS | Intel (amd64) | `rexec-cli-darwin-amd64` |
+| macOS | Apple Silicon (arm64) | `rexec-cli-darwin-arm64` |
+
+## Manual Installation
+
+### Download from Releases
+
+1. Visit the [GitHub releases page](https://github.com/rexec/rexec/releases/latest)
+2. Download the binary for your platform:
+   ```bash
+   # Linux (amd64)
+   wget https://github.com/rexec/rexec/releases/latest/download/rexec-cli-linux-amd64
+   
+   # macOS (Apple Silicon)
+   wget https://github.com/rexec/rexec/releases/latest/download/rexec-cli-darwin-arm64
+   ```
+
+3. Make it executable and move to your PATH:
+   ```bash
+   chmod +x rexec-cli-*
+   sudo mv rexec-cli-* /usr/local/bin/rexec
+   ```
+
+4. Verify installation:
+   ```bash
+   rexec version
+   ```
+
+### Download from Rexec API
+
+Binaries are also hosted directly on the Rexec platform:
+
+```bash
+# Download for your platform
+curl -fsSL https://rexec.pipeops.io/downloads/rexec-cli-linux-amd64 -o rexec
+chmod +x rexec
+sudo mv rexec /usr/local/bin/
+```
+
+## Build from Source
+
+Requires Go 1.21 or later.
+
+### Prerequisites
+
+```bash
+# Check Go version
+go version
+# Should output: go version go1.21.0 or higher
+```
+
+### Clone and Build
+
+```bash
+# Clone the repository
+git clone https://github.com/rexec/rexec.git
+cd rexec
+
+# Install dependencies
+make deps
+
+# Build the CLI
+make cli
+
+# Binary will be in bin/rexec-cli
+./bin/rexec-cli version
+
+# Install to system
+sudo mv bin/rexec-cli /usr/local/bin/rexec
+```
+
+### Build for All Platforms
+
+To build binaries for all supported platforms:
+
+```bash
+make cli-all-platforms
+```
+
+This creates binaries in the `downloads/` directory:
+- `rexec-cli-linux-amd64`
+- `rexec-cli-linux-arm64`
+- `rexec-cli-darwin-amd64`
+- `rexec-cli-darwin-arm64`
+
+## Configuration
+
+After installation, the CLI stores configuration in `~/.rexec/config.json`:
+
+```json
+{
+  "host": "https://rexec.pipeops.io",
+  "token": "your-auth-token",
+  "username": "your-username",
+  "email": "user@example.com",
+  "tier": "free"
+}
+```
+
+### Environment Variables
+
+You can override configuration with environment variables:
+
+```bash
+export REXEC_HOST="https://rexec.pipeops.io"
+export REXEC_TOKEN="rexec_your_token_here"
+```
+
+<Note>
+Environment variables take precedence over the config file.
+</Note>
+
+## Verify Installation
+
+Check that the CLI is correctly installed:
+
+```bash
+# Check version and platform
+rexec version
+
+# Output:
+# rexec-cli v1.0.0
+# OS: linux/amd64
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Authentication" icon="key" href="/cli/authentication">
+    Login and authenticate with Rexec
+  </Card>
+  <Card title="CLI Commands" icon="terminal" href="/cli/commands">
+    Learn all available commands
+  </Card>
+</CardGroup>
+
+## Troubleshooting
+
+### Command Not Found
+
+If you get `command not found: rexec`, ensure `/usr/local/bin` is in your PATH:
+
+```bash
+echo $PATH
+# Should include /usr/local/bin
+
+# Add to PATH (bash)
+echo 'export PATH="/usr/local/bin:$PATH"' >> ~/.bashrc
+source ~/.bashrc
+
+# Add to PATH (zsh)
+echo 'export PATH="/usr/local/bin:$PATH"' >> ~/.zshrc
+source ~/.zshrc
+```
+
+### Permission Denied
+
+If the binary isn't executable:
+
+```bash
+chmod +x /usr/local/bin/rexec
+```
+
+### Binary Not Available for Download
+
+If pre-built binaries aren't available for your platform, you'll need to [build from source](#build-from-source).

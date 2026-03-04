@@ -1,0 +1,441 @@
+---
+title: 'Multi-User Terminal Sharing'
+description: 'Share terminal sessions with your team in real-time'
+---
+
+<Info>Collaborate on terminal sessions with multiple users simultaneously, with view-only or full control modes.</Info>
+
+## What is Terminal Collaboration?
+
+Rexec allows you to share your terminal sessions with teammates in real-time. Think Google Docs, but for terminal sessions — see each other's cursors, selections, and command execution live.
+
+### Key Features
+
+<CardGroup cols={2}>
+  <Card title="Real-Time Sharing" icon="users">
+    Multiple users see the same terminal output simultaneously.
+  </Card>
+  
+  <Card title="Access Control" icon="lock">
+    Choose between view-only or full control modes.
+  </Card>
+  
+  <Card title="Share via Link" icon="link">
+    Send a shareable link — no account required for viewers.
+  </Card>
+  
+  <Card title="Participant Tracking" icon="eye">
+    See who's connected with color-coded cursors.
+  </Card>
+</CardGroup>
+
+## Starting a Collaboration Session
+
+### From the Dashboard
+
+1. Open any terminal (cloud or agent)
+2. Click the **Share** icon in the top-right corner
+3. Choose sharing mode:
+   - **View** - Others can watch but not type
+   - **Control** - Others can execute commands
+4. Set optional limits:
+   - **Max users** (1-10)
+   - **Duration** (15min to 24hrs)
+5. Click **"Create Share Link"**
+
+<Note>Collaboration sessions automatically expire after the configured duration for security.</Note>
+
+### Getting the Share Link
+
+After creating a session:
+
+```
+https://rexec.io/join/ABC123
+```
+
+- Share this link with your team
+- No Rexec account required to join (viewer mode)
+- Link expires after session duration
+
+## Collaboration Modes
+
+### View-Only Mode
+
+<Card icon="eye">
+  **Viewers can**:
+  - Watch all terminal output in real-time
+  - See command execution
+  - Scroll through history independently
+  
+  **Viewers cannot**:
+  - Type commands
+  - Send input
+  - Interrupt running processes
+</Card>
+
+**Use cases**:
+- Live demos and presentations
+- Training and onboarding
+- Debugging assistance (watch over shoulder)
+
+### Control Mode
+
+<Card icon="users-gear">
+  **All participants can**:
+  - Execute commands
+  - Edit files
+  - Run programs
+  - Stop/restart processes
+  
+  **Owner retains**:
+  - Ability to end session
+  - Permission to kick users
+  - Original terminal access after session ends
+</Card>
+
+**Use cases**:
+- Pair programming
+- Collaborative debugging
+- DevOps incident response
+- Teaching and mentoring
+
+<Warning>Control mode gives participants full command execution. Only share with trusted team members.</Warning>
+
+## Joining a Shared Session
+
+### As a Viewer (No Account)
+
+1. Click the shared link: `https://rexec.io/join/ABC123`
+2. Enter your name (optional)
+3. Click **"Join Session"**
+4. Terminal appears in read-only or control mode
+
+### As a Rexec User
+
+If you're logged in:
+
+1. Click shared link
+2. Auto-authenticated with your account
+3. Your role depends on session mode
+4. Session appears in your dashboard under **Shared Sessions**
+
+## Participant Management
+
+### Active Participants
+
+See all connected users in the sidebar:
+
+```
+👤 Alice (Owner)    🟢
+👤 Bob (Editor)     🟢
+👤 Charlie (Viewer) 🟢
+```
+
+**Color-coded cursors**: Each user has a unique color for cursor position tracking.
+
+### Roles
+
+| Role | Permissions |
+|------|-------------|
+| **Owner** | Full control + can end session + can remove users |
+| **Editor** | Full control (control mode only) |
+| **Viewer** | Read-only access |
+
+### Removing Users
+
+As the session owner:
+
+1. Click participant name in sidebar
+2. Select **"Remove from session"**
+3. User disconnected immediately
+
+## Session Limits
+
+### By Tier
+
+| Tier | Sessions | Max Duration | Max Users per Session |
+|------|----------|--------------|----------------------|
+| **Free** | 1 active | 1 hour | 2 users |
+| **Pro** | 5 active | 24 hours | 5 users |
+| **Enterprise** | Unlimited | Unlimited | 20 users |
+
+### Duration Settings
+
+Choose when creating session:
+
+```
+15 minutes   - Quick debugging
+1 hour       - Pair programming session
+8 hours      - Full workday
+24 hours     - Long-running collaboration
+```
+
+<Info>Sessions auto-close when duration expires or when owner ends them manually.</Info>
+
+## Security & Privacy
+
+### Authentication
+
+<Tabs>
+  <Tab title="Viewers (No Account)">
+    - Access via share code only
+    - Expires with session
+    - No data persistence
+  </Tab>
+  
+  <Tab title="Authenticated Users">
+    - Verified Rexec account
+    - Session appears in history
+    - Can rejoin if disconnected
+  </Tab>
+</Tabs>
+
+### Data Handling
+
+- **Terminal output** - Not recorded unless recording enabled separately
+- **Participant info** - Stored during session only
+- **Share links** - Invalidated after expiration
+
+### MFA Protection
+
+<Note>For terminals with MFA enabled, participants must authenticate before joining.</Note>
+
+Enable MFA on sensitive terminals:
+
+1. Go to terminal settings
+2. Enable **"Require MFA for shared sessions"**
+3. Participants prompted for MFA token on join
+
+## Practical Examples
+
+### Example 1: Live Debugging Session
+
+```bash
+# Owner starts session in view mode
+# Teammates watch as owner debugs
+$ docker logs api-service | grep ERROR
+
+# Owner narrates while typing
+# Viewers can copy-paste errors to help research
+```
+
+### Example 2: Pair Programming
+
+```bash
+# Owner starts in control mode
+# Both developers can edit files
+
+# Alice types:
+$ vim src/app.py
+
+# Bob can take over keyboard:
+$ pytest tests/test_app.py
+
+# Both see output simultaneously
+```
+
+### Example 3: Training Session
+
+```bash
+# Trainer shares terminal in control mode
+# Students follow along with same commands
+
+$ git clone https://github.com/example/tutorial
+$ cd tutorial
+$ npm install
+$ npm start
+
+# Students see exact output on their screens
+```
+
+## Managing Active Sessions
+
+### View All Sessions
+
+From dashboard:
+- **Active Sessions** - Currently shared terminals
+- **Joined Sessions** - Sessions you've joined from others
+
+### Ending a Session
+
+As owner:
+
+1. Click **"End Session"** in terminal header
+2. Or click **Stop** on session card in dashboard
+3. All participants disconnected
+4. Terminal returns to private mode
+
+<Warning>Ending a session disconnects all participants immediately. There's no undo.</Warning>
+
+## Cursor & Selection Tracking
+
+### Visual Indicators
+
+See collaborators' activity:
+
+```bash
+$ ls -la
+total 24
+[Alice's cursor here]drwxr-xr-x  4 user user 4096 Dec 17 10:30 .
+[Bob selected this line]
+drwxr-xr-x 12 user user 4096 Dec 17 10:29 ..
+-rw-r--r--  1 user user  220 Dec 17 10:30 README.md
+```
+
+**Color coding**:
+- Red cursor - Alice
+- Blue cursor - Bob
+- Green cursor - Charlie
+
+### Cursor Modes
+
+<Tabs>
+  <Tab title="Following">
+    Auto-scroll to keep owner's cursor in view.
+    Click **"Follow"** to enable.
+  </Tab>
+  
+  <Tab title="Independent">
+    Scroll freely through terminal history.
+    Click anywhere to disable following.
+  </Tab>
+</Tabs>
+
+## Integration with Other Features
+
+### Session Recording
+
+<Card icon="video">
+  Enable recording during collaboration:
+  
+  1. Start recording before/during session
+  2. All participants' input captured
+  3. Replay shows multi-user activity
+  
+  See [Session Recording](/features/session-recording) for details.
+</Card>
+
+### SSH Access
+
+<Card icon="terminal">
+  Shared sessions work with SSH-connected terminals:
+  
+  1. Share an SSH-connected terminal
+  2. Participants use web interface
+  3. Owner can still use native SSH
+  
+  See [SSH Access](/features/ssh-access) for setup.
+</Card>
+
+## Troubleshooting
+
+<Accordion title="Participants can't join session">
+  **Causes**:
+  - Session expired (check duration)
+  - Max users reached
+  - Invalid share link
+  
+  **Fix**:
+  - Create new session
+  - Increase max users
+  - Copy fresh share link
+</Accordion>
+
+<Accordion title="High latency or lag">
+  **Causes**:
+  - Poor network connection
+  - Too many participants
+  - Very fast command output
+  
+  **Fix**:
+  - Check participant network
+  - Reduce number of viewers
+  - Use `less` or pagination for large output
+</Accordion>
+
+<Accordion title="Control mode not working">
+  **Causes**:
+  - Session started in view mode
+  - Terminal locked with MFA
+  - Permission conflict
+  
+  **Fix**:
+  - Recreate session with control mode
+  - Authenticate with MFA
+  - Check terminal permissions
+</Accordion>
+
+## Best Practices
+
+<Card title="Security" icon="shield-check">
+  - Use **view mode** for untrusted participants
+  - Set **short durations** (1-2 hours) for sensitive work
+  - **Enable MFA** on production terminals
+  - **End sessions** promptly when done
+</Card>
+
+<Card title="Performance" icon="gauge">
+  - Limit to **5 or fewer participants** for smooth experience
+  - Use **pagination** (`less`, `more`) for large output
+  - Avoid **rapid-fire commands** that flood output
+</Card>
+
+<Card title="Communication" icon="messages">
+  - Use **voice/video chat** alongside for context
+  - **Narrate actions** in view mode
+  - **Take turns** typing in control mode
+</Card>
+
+## API Integration
+
+### Programmatic Session Creation
+
+```bash
+# Create collaboration session via API
+curl -X POST https://api.rexec.io/api/collab/start \
+  -H "Authorization: Bearer $REXEC_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "container_id": "abc123...",
+    "mode": "view",
+    "max_users": 5,
+    "duration_minutes": 60
+  }'
+
+# Response
+{
+  "session_id": "sess_xyz...",
+  "share_code": "ABC123",
+  "share_url": "https://rexec.io/join/ABC123",
+  "expires_at": "2024-12-17T12:00:00Z"
+}
+```
+
+### End Session
+
+```bash
+curl -X POST https://api.rexec.io/api/collab/end/sess_xyz \
+  -H "Authorization: Bearer $REXEC_TOKEN"
+```
+
+See [API Reference](/features/collaboration) for complete documentation.
+
+## Related Features
+
+<CardGroup cols={2}>
+  <Card title="Cloud Terminals" href="/features/cloud-terminals" icon="cloud">
+    Create shared cloud terminals
+  </Card>
+  
+  <Card title="BYOS Agent" href="/features/agent-byos" icon="server">
+    Share agent-connected servers
+  </Card>
+  
+  <Card title="Session Recording" href="/features/session-recording" icon="video">
+    Record collaborative sessions
+  </Card>
+  
+  <Card title="SSH Access" href="/features/ssh-access" icon="terminal">
+    Combine SSH with web collaboration
+  </Card>
+</CardGroup>

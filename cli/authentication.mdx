@@ -1,0 +1,375 @@
+---
+title: 'CLI Authentication'
+description: 'Login, manage credentials, and authenticate the Rexec CLI'
+---
+
+## Authentication Methods
+
+The Rexec CLI supports two authentication methods:
+
+1. **Browser-based OAuth** - Interactive login with browser
+2. **API Token** - Direct authentication with token
+
+## Browser-Based Login
+
+The recommended method for interactive users.
+
+### Step 1: Start Login Flow
+
+```bash
+rexec login
+```
+
+The CLI will:
+1. Start a local callback server on port 9876
+2. Open your default browser
+3. Redirect to Rexec login page
+4. Wait for authentication
+
+### Step 2: Complete in Browser
+
+```bash
+╔══════════════════════════════════════════╗
+║           Rexec CLI Login                ║
+╚══════════════════════════════════════════╝
+
+Opening browser for login...
+
+If browser doesn't open, visit:
+https://rexec.pipeops.io/cli-login?callback=http://localhost:9876/callback
+
+Waiting for login... (Press Ctrl+C to cancel)
+```
+
+In the browser:
+1. Login or signup to Rexec
+2. Authorize CLI access
+3. Browser shows "Login Successful!"
+4. Return to terminal
+
+### Step 3: Verify Success
+
+```bash
+✓ Successfully logged in as johndoe (john@example.com)
+
+You can now use rexec commands or run rexec -i for interactive mode.
+```
+
+### Timeout and Errors
+
+The login flow times out after **5 minutes**. If you encounter issues:
+
+```bash
+Login timed out. Please try again.
+```
+
+Or if the callback server can't start:
+
+```bash
+Couldn't start local server: address already in use
+
+Manual login:
+1. Go to: https://rexec.pipeops.io/settings
+2. Click on 'API Tokens' section
+3. Generate a new token and copy it
+
+Paste your token here: [enter token]
+```
+
+## API Token Authentication
+
+### Generate an API Token
+
+1. Login to [Rexec Dashboard](https://rexec.pipeops.io)
+2. Navigate to **Settings → API Tokens**
+3. Click **Generate New Token**
+4. Copy the token (starts with `rexec_`)
+
+<Warning>
+API tokens are shown only once. Store them securely!
+</Warning>
+
+### Login with Token
+
+```bash
+rexec login --token rexec_abc123def456ghi789xyz
+```
+
+The CLI validates the token and stores your credentials:
+
+```bash
+✓ Logged in as johndoe (john@example.com)
+```
+
+## Token Types
+
+Rexec supports two token types:
+
+### JWT Tokens (Browser Login)
+
+- Generated during OAuth flow
+- Short-lived (configurable expiration)
+- Stored in `~/.rexec/config.json`
+- Format: Standard JWT (3 base64 segments)
+
+### API Tokens
+
+- Generated in dashboard settings
+- Long-lived (no expiration by default)
+- Prefixed with `rexec_`
+- Validated via `/api/tokens/validate` endpoint
+
+## Configuration Storage
+
+Authentication data is stored in `~/.rexec/config.json`:
+
+```json
+{
+  "host": "https://rexec.pipeops.io",
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "username": "johndoe",
+  "email": "john@example.com",
+  "tier": "pro"
+}
+```
+
+### File Permissions
+
+The config file has restricted permissions for security:
+
+```bash
+# Automatically set by CLI
+-rw------- 1 user user 245 Mar 4 10:00 /home/user/.rexec/config.json
+```
+
+<Note>
+File permissions are `0600` (owner read/write only) to protect your credentials.
+</Note>
+
+## Environment Variables
+
+Override config file values with environment variables:
+
+```bash
+# Set custom host
+export REXEC_HOST="https://custom.rexec.io"
+
+# Set token directly (bypasses config file)
+export REXEC_TOKEN="rexec_your_token_here"
+
+# Use CLI
+rexec whoami
+```
+
+**Precedence:**
+1. Environment variables (highest)
+2. Config file
+3. Default values (lowest)
+
+## Check Authentication Status
+
+Verify you're logged in:
+
+```bash
+rexec whoami
+```
+
+**Output:**
+```bash
+User Profile
+─────────────────────────────
+  Username: johndoe
+  Email:    john@example.com
+  Tier:     pro
+  Role:     Admin
+  Host:     https://rexec.pipeops.io
+```
+
+**If Not Authenticated:**
+```bash
+Not logged in. Run 'rexec login' first.
+```
+
+## Logout
+
+Clear stored credentials:
+
+```bash
+rexec logout
+```
+
+This removes `~/.rexec/config.json` completely.
+
+```bash
+✓ Logged out
+```
+
+## Re-authentication
+
+If your token expires or becomes invalid:
+
+```bash
+$ rexec ls
+Error: Invalid token: unauthorized
+
+# Login again
+$ rexec login
+```
+
+## Multiple Accounts
+
+To switch between accounts:
+
+```bash
+# Logout from current account
+rexec logout
+
+# Login with different account
+rexec login
+```
+
+## Security Best Practices
+
+<Accordion title="Protect Your Token">
+
+**Do:**
+- Store tokens securely
+- Use environment variables in CI/CD
+- Rotate tokens periodically
+- Use short-lived tokens in production
+
+**Don't:**
+- Commit tokens to version control
+- Share tokens via insecure channels
+- Use the same token across multiple machines
+- Store tokens in plain text scripts
+
+</Accordion>
+
+<Accordion title="CI/CD Authentication">
+
+For automated pipelines, use API tokens via environment variables:
+
+```yaml
+# GitHub Actions example
+- name: Deploy with Rexec
+  env:
+    REXEC_TOKEN: ${{ secrets.REXEC_TOKEN }}
+  run: |
+    rexec create --name ci-build
+    rexec run deploy-script --terminal ci-build
+```
+
+</Accordion>
+
+<Accordion title="Shared Machines">
+
+On shared systems:
+
+```bash
+# Use temporary token for session
+export REXEC_TOKEN="rexec_temp_token"
+rexec ls
+
+# Unset when done
+unset REXEC_TOKEN
+```
+
+This prevents storing credentials in shared config files.
+
+</Accordion>
+
+## Troubleshooting
+
+### Port 9876 Already in Use
+
+If the callback server can't start:
+
+```bash
+Couldn't start local server: listen tcp :9876: bind: address already in use
+```
+
+**Solutions:**
+1. Stop any service using port 9876
+2. Use manual token login: `rexec login --token YOUR_TOKEN`
+
+### Browser Doesn't Open
+
+If the browser doesn't auto-open:
+
+1. Copy the URL from the terminal
+2. Manually open in browser:
+   ```
+   https://rexec.pipeops.io/cli-login?callback=http://localhost:9876/callback
+   ```
+
+### Invalid Token Error
+
+```bash
+Invalid token: token signature is invalid
+```
+
+**Causes:**
+- Token expired
+- Token revoked in dashboard
+- Wrong API host
+
+**Solution:**
+```bash
+rexec logout
+rexec login
+```
+
+### Configuration File Corrupted
+
+If config file is corrupted:
+
+```bash
+rm ~/.rexec/config.json
+rexec login
+```
+
+## API Endpoints
+
+The CLI uses these authentication endpoints:
+
+| Endpoint | Method | Purpose |
+|----------|--------|--------|
+| `/cli-login` | GET | Browser OAuth flow |
+| `/api/profile` | GET | Get user profile (JWT) |
+| `/api/tokens/validate` | GET | Validate API token |
+
+## Token Format
+
+### JWT Token
+
+```
+eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyMTIzIiwiZXhwIjoxNjgwMDAwMDAwfQ.signature
+```
+
+Parts:
+1. Header (algorithm + type)
+2. Payload (user data + expiration)
+3. Signature (verification)
+
+### API Token
+
+```
+rexec_1234567890abcdefghijklmnopqrstuvwxyz
+```
+
+Format:
+- Prefix: `rexec_`
+- Length: 40-64 characters
+- Characters: alphanumeric
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="CLI Commands" icon="terminal" href="/cli/commands">
+    Explore all available CLI commands
+  </Card>
+  <Card title="TUI Dashboard" icon="window-maximize" href="/tui/overview">
+    Launch interactive terminal UI
+  </Card>
+</CardGroup>

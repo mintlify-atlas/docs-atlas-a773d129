@@ -1,0 +1,584 @@
+---
+title: 'SSH Gateway Access'
+description: 'Connect to your terminals using native SSH clients'
+---
+
+<Info>Access Rexec terminals with your favorite SSH client — perfect for tmux, mosh, or terminal purists.</Info>
+
+## What is SSH Gateway?
+
+Rexec provides an SSH gateway that lets you connect to your cloud terminals and agent servers using standard SSH. No need to use the web interface — just `ssh` like you normally would.
+
+### Key Benefits
+
+<CardGroup cols={2}>
+  <Card title="Native Tools" icon="terminal">
+    Use your preferred SSH client, tmux, mosh, or terminal emulator.
+  </Card>
+  
+  <Card title="Key-Based Auth" icon="key">
+    Authenticate with your SSH public keys, no passwords needed.
+  </Card>
+  
+  <Card title="Same Terminals" icon="cloud">
+    Access the exact same containers as the web UI.
+  </Card>
+  
+  <Card title="Full Compatibility" icon="check">
+    Works with all SSH features: port forwarding, SCP, rsync, etc.
+  </Card>
+</CardGroup>
+
+## How It Works
+
+1. **Add your SSH public key** to Rexec dashboard
+2. **Connect via SSH gateway** at `ssh.rexec.io`
+3. **Select terminal** from interactive menu or direct connection
+4. **Use like any SSH server** — fully native experience
+
+<Note>The SSH gateway is a proxy. Your SSH keys authenticate you, then you're connected to your container.</Note>
+
+## Adding SSH Keys
+
+### Generate SSH Key (if needed)
+
+```bash
+# Generate ED25519 key (recommended)
+ssh-keygen -t ed25519 -C "your.email@example.com"
+
+# Or RSA 4096-bit
+ssh-keygen -t rsa -b 4096 -C "your.email@example.com"
+
+# Keys saved to:
+~/.ssh/id_ed25519      # Private key (keep secret!)
+~/.ssh/id_ed25519.pub  # Public key (safe to share)
+```
+
+### Add Key to Rexec
+
+#### Via Dashboard
+
+1. Go to **Settings → SSH Keys**
+2. Click **"Add SSH Key"**
+3. Paste your public key:
+   ```bash
+   # Copy public key to clipboard
+   cat ~/.ssh/id_ed25519.pub | pbcopy  # macOS
+   cat ~/.ssh/id_ed25519.pub | xclip   # Linux
+   ```
+4. Give it a name: `laptop-work`, `desktop-home`, etc.
+5. Click **Save**
+
+#### Via API
+
+```bash
+curl -X POST https://api.rexec.io/api/ssh/keys \
+  -H "Authorization: Bearer $REXEC_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "laptop-work",
+    "public_key": "ssh-ed25519 AAAAC3Nza... user@host"
+  }'
+```
+
+<Warning>Only add public keys (`.pub` files). Never share or upload private keys!</Warning>
+
+### Supported Key Types
+
+| Type | Recommended | Notes |
+|------|------------|-------|
+| **ED25519** | ✅ Yes | Modern, secure, fast |
+| **RSA 4096** | ✅ Yes | Widely compatible |
+| **RSA 2048** | ⚠️ OK | Less secure, but works |
+| **ECDSA** | ⚠️ OK | Compatible |
+| **DSA** | ❌ No | Deprecated, insecure |
+
+## Connecting via SSH
+
+### Interactive Menu
+
+Connect and choose a terminal:
+
+```bash
+ssh ssh.rexec.io
+
+# You'll see:
+Welcome to Rexec SSH Gateway!
+
+Your terminals:
+  1) ubuntu-dev-01        [running]   ☁️  Cloud
+  2) production-web       [running]   🖥️  Agent
+  3) node-testing         [stopped]   ☁️  Cloud
+  4) alpine-minimal       [running]   ☁️  Cloud
+
+Enter number (1-4) or 'q' to quit: 1
+
+Connecting to ubuntu-dev-01...
+user@ubuntu-dev-01:~$
+```
+
+### Direct Connection
+
+Connect to specific terminal by name:
+
+```bash
+# Format: username.terminal-name@ssh.rexec.io
+ssh alice.ubuntu-dev-01@ssh.rexec.io
+
+# Or use container ID
+ssh alice.abc123def456@ssh.rexec.io
+```
+
+<Info>Your Rexec username is required as prefix. Find it in Settings → Profile.</Info>
+
+### SSH Config
+
+Simplify connections with `~/.ssh/config`:
+
+```bash
+# ~/.ssh/config
+Host rexec-*
+  Hostname ssh.rexec.io
+  User alice  # Your Rexec username
+  IdentityFile ~/.ssh/id_ed25519
+  ServerAliveInterval 60
+  ServerAliveCountMax 3
+
+# Specific terminals
+Host ubuntu-dev
+  Hostname ssh.rexec.io
+  User alice.ubuntu-dev-01
+
+Host prod-web
+  Hostname ssh.rexec.io
+  User alice.production-web
+```
+
+Now just:
+
+```bash
+ssh ubuntu-dev
+ssh prod-web
+```
+
+## SSH Features Support
+
+### Port Forwarding
+
+<Tabs>
+  <Tab title="Local Forwarding">
+    ```bash
+    # Forward remote port 3000 to local 8080
+    ssh -L 8080:localhost:3000 alice.ubuntu-dev@ssh.rexec.io
+    
+    # Now access http://localhost:8080 in your browser
+    # Traffic goes to container's port 3000
+    ```
+  </Tab>
+  
+  <Tab title="Remote Forwarding">
+    ```bash
+    # Expose local port 8080 to container
+    ssh -R 3000:localhost:8080 alice.ubuntu-dev@ssh.rexec.io
+    
+    # Container can now access your local service at localhost:3000
+    ```
+  </Tab>
+  
+  <Tab title="Dynamic (SOCKS)">
+    ```bash
+    # Create SOCKS proxy on port 9050
+    ssh -D 9050 alice.ubuntu-dev@ssh.rexec.io
+    
+    # Configure browser to use localhost:9050 as SOCKS5 proxy
+    # All traffic routes through container
+    ```
+  </Tab>
+</Tabs>
+
+### File Transfer
+
+<Tabs>
+  <Tab title="SCP">
+    ```bash
+    # Upload file to container
+    scp app.py alice.ubuntu-dev@ssh.rexec.io:/home/user/
+    
+    # Download from container
+    scp alice.ubuntu-dev@ssh.rexec.io:/var/log/app.log ./
+    
+    # Recursive directory copy
+    scp -r ./src alice.ubuntu-dev@ssh.rexec.io:/home/user/project/
+    ```
+  </Tab>
+  
+  <Tab title="rsync">
+    ```bash
+    # Sync local directory to container
+    rsync -avz ./project/ alice.ubuntu-dev@ssh.rexec.io:/home/user/project/
+    
+    # With exclude patterns
+    rsync -avz --exclude 'node_modules' --exclude '.git' \
+      ./ alice.ubuntu-dev@ssh.rexec.io:/home/user/app/
+    
+    # Two-way sync (careful!)
+    rsync -avzu alice.ubuntu-dev@ssh.rexec.io:/home/user/project/ ./project/
+    ```
+  </Tab>
+  
+  <Tab title="SFTP">
+    ```bash
+    # Interactive SFTP session
+    sftp alice.ubuntu-dev@ssh.rexec.io
+    
+    # SFTP commands:
+    sftp> pwd
+    sftp> ls
+    sftp> get remote-file.txt
+    sftp> put local-file.txt
+    sftp> exit
+    ```
+  </Tab>
+</Tabs>
+
+### Remote Commands
+
+```bash
+# Execute single command
+ssh alice.ubuntu-dev@ssh.rexec.io 'ls -la'
+
+# Run script
+ssh alice.ubuntu-dev@ssh.rexec.io 'bash -s' < local-script.sh
+
+# Pipe remote output
+ssh alice.ubuntu-dev@ssh.rexec.io 'docker logs api' | grep ERROR
+
+# Chain commands
+ssh alice.ubuntu-dev@ssh.rexec.io 'cd /var/log && tail -f app.log'
+```
+
+### Tmux/Screen Support
+
+```bash
+# Start tmux on container
+ssh alice.ubuntu-dev@ssh.rexec.io
+user@container:~$ tmux new -s work
+
+# Detach and reconnect later
+<Ctrl-B> D
+
+# Reconnect
+ssh alice.ubuntu-dev@ssh.rexec.io
+user@container:~$ tmux attach -t work
+```
+
+<Info>Tmux sessions persist even if you disconnect. Perfect for long-running tasks.</Info>
+
+### Mosh Support
+
+<Note>Mosh (mobile shell) support coming soon. Currently, standard SSH only.</Note>
+
+## SSH Gateway Configuration
+
+### Environment Variables
+
+Configure SSH gateway in `.env`:
+
+```bash
+# SSH Gateway
+SSH_GATEWAY_ENABLED=true
+SSH_GATEWAY_HOST=0.0.0.0
+SSH_GATEWAY_PORT=2222
+
+# Host key (generated automatically if not set)
+SSH_HOST_KEY_PATH=/var/lib/rexec/ssh_host_key
+
+# Banner
+SSH_BANNER="Welcome to Rexec SSH Gateway!"
+
+# Idle timeout
+SSH_IDLE_TIMEOUT=30m
+```
+
+### Security Settings
+
+```bash
+# Allowed authentication methods
+SSH_AUTH_METHODS=publickey  # Only keys, no passwords
+
+# Require MFA for SSH access (Pro+)
+SSH_REQUIRE_MFA=true
+
+# Max concurrent connections per user
+SSH_MAX_CONNECTIONS=10
+
+# Rate limiting
+SSH_RATE_LIMIT=10/minute
+```
+
+## Managing SSH Keys
+
+### List Keys
+
+```bash
+# Via dashboard
+Settings → SSH Keys
+
+# Via API
+curl https://api.rexec.io/api/ssh/keys \
+  -H "Authorization: Bearer $REXEC_TOKEN"
+```
+
+### Rotate Keys
+
+1. Generate new key: `ssh-keygen -t ed25519`
+2. Add new key to Rexec
+3. Test new key: `ssh -i ~/.ssh/id_ed25519_new ssh.rexec.io`
+4. Delete old key once confirmed working
+
+### Key Limits
+
+| Tier | SSH Keys per User |
+|------|-------------------|
+| **Free** | Up to 5 |
+| **Pro** | Up to 10 |
+| **Enterprise** | Unlimited |
+
+## Advanced: Jump Hosts
+
+Use Rexec as SSH jump host:
+
+```bash
+# ~/.ssh/config
+Host internal-server
+  Hostname 10.0.1.100
+  User root
+  ProxyJump alice.ubuntu-dev@ssh.rexec.io
+
+# Connect through Rexec container to internal server
+ssh internal-server
+```
+
+<Note>Useful for accessing internal networks through a Rexec agent.</Note>
+
+## Troubleshooting
+
+<Accordion title="Permission denied (publickey)">
+  **Causes**:
+  - SSH key not added to Rexec
+  - Using wrong private key
+  - Key permissions too open (should be 0600)
+  
+  **Fix**:
+  ```bash
+  # Check key is added
+  curl https://api.rexec.io/api/ssh/keys \
+    -H "Authorization: Bearer $REXEC_TOKEN"
+  
+  # Fix permissions
+  chmod 600 ~/.ssh/id_ed25519
+  chmod 644 ~/.ssh/id_ed25519.pub
+  
+  # Test specific key
+  ssh -i ~/.ssh/id_ed25519 -v ssh.rexec.io
+  ```
+</Accordion>
+
+<Accordion title="Connection timeout">
+  **Causes**:
+  - Firewall blocking port 2222
+  - SSH gateway offline
+  - Network issues
+  
+  **Fix**:
+  ```bash
+  # Test connectivity
+  nc -zv ssh.rexec.io 2222
+  
+  # Check gateway status
+  curl https://api.rexec.io/health
+  
+  # Try with verbose output
+  ssh -vvv ssh.rexec.io
+  ```
+</Accordion>
+
+<Accordion title="Terminal not found">
+  **Causes**:
+  - Terminal stopped or deleted
+  - Wrong terminal name
+  - Container not yet started
+  
+  **Fix**:
+  ```bash
+  # List available terminals
+  curl https://api.rexec.io/api/containers \
+    -H "Authorization: Bearer $REXEC_TOKEN"
+  
+  # Start terminal via dashboard first
+  # Then retry SSH connection
+  ```
+</Accordion>
+
+## Security Best Practices
+
+<Card title="Key Management" icon="key">
+  - Use **ED25519 or RSA 4096** keys
+  - **Passphrase-protect** private keys
+  - **Rotate keys** every 6-12 months
+  - **Delete unused keys** promptly
+</Card>
+
+<Card title="Access Control" icon="shield">
+  - Enable **MFA** for SSH access (Pro+)
+  - Use **unique keys** per device
+  - **Audit SSH access** logs regularly
+  - **Restrict** which terminals allow SSH
+</Card>
+
+<Card title="Network Security" icon="network-wired">
+  - Use **port forwarding** instead of exposing ports
+  - Enable **firewall rules** on containers
+  - Avoid **root login** (Rexec uses 'user' by default)
+</Card>
+
+## Performance Tips
+
+### Compression
+
+Enable SSH compression for slow connections:
+
+```bash
+ssh -C alice.ubuntu-dev@ssh.rexec.io
+
+# Or in ~/.ssh/config:
+Host rexec-*
+  Compression yes
+```
+
+### Connection Multiplexing
+
+Reuse connections for faster subsequent SSH commands:
+
+```bash
+# ~/.ssh/config
+Host rexec-*
+  ControlMaster auto
+  ControlPath ~/.ssh/control-%r@%h:%p
+  ControlPersist 10m
+
+# First connection establishes master
+ssh alice.ubuntu-dev@ssh.rexec.io
+
+# Subsequent connections are instant (reuse master)
+scp file.txt alice.ubuntu-dev@ssh.rexec.io:/tmp/
+ssh alice.ubuntu-dev@ssh.rexec.io 'ls -la'
+```
+
+### Keep-Alive
+
+Prevent connection drops:
+
+```bash
+# ~/.ssh/config
+Host rexec-*
+  ServerAliveInterval 60
+  ServerAliveCountMax 3
+  TCPKeepAlive yes
+```
+
+## Integration with CI/CD
+
+### GitHub Actions
+
+```yaml
+name: Deploy
+
+on: [push]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      
+      - name: Setup SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.REXEC_SSH_PRIVATE_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+      
+      - name: Deploy to container
+        run: |
+          rsync -avz --delete \
+            -e "ssh -o StrictHostKeyChecking=no" \
+            ./ alice.prod-web@ssh.rexec.io:/var/www/app/
+          
+          ssh alice.prod-web@ssh.rexec.io 'systemctl restart app'
+```
+
+### GitLab CI
+
+```yaml
+deploy:
+  stage: deploy
+  before_script:
+    - eval $(ssh-agent -s)
+    - echo "$REXEC_SSH_PRIVATE_KEY" | ssh-add -
+    - mkdir -p ~/.ssh
+    - echo "StrictHostKeyChecking no" >> ~/.ssh/config
+  script:
+    - rsync -avz ./ alice.prod-web@ssh.rexec.io:/var/www/app/
+    - ssh alice.prod-web@ssh.rexec.io 'pm2 restart app'
+```
+
+## API Reference
+
+### Add SSH Key
+
+```bash
+POST /api/ssh/keys
+Content-Type: application/json
+Authorization: Bearer $REXEC_TOKEN
+
+{
+  "name": "laptop-work",
+  "public_key": "ssh-ed25519 AAAAC3Nza... user@host"
+}
+```
+
+### List SSH Keys
+
+```bash
+GET /api/ssh/keys
+Authorization: Bearer $REXEC_TOKEN
+```
+
+### Delete SSH Key
+
+```bash
+DELETE /api/ssh/keys/{key_id}
+Authorization: Bearer $REXEC_TOKEN
+```
+
+See [API Reference](/features/ssh-access) for complete documentation.
+
+## Related Features
+
+<CardGroup cols={2}>
+  <Card title="Cloud Terminals" href="/features/cloud-terminals" icon="cloud">
+    SSH into cloud terminals
+  </Card>
+  
+  <Card title="BYOS Agent" href="/features/agent-byos" icon="server">
+    SSH into your own servers
+  </Card>
+  
+  <Card title="Session Recording" href="/features/session-recording" icon="video">
+    Record SSH sessions
+  </Card>
+  
+  <Card title="Collaboration" href="/features/collaboration" icon="users">
+    Share terminals accessed via SSH
+  </Card>
+</CardGroup>

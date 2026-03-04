@@ -1,0 +1,579 @@
+---
+title: Working with Agents
+description: Connect your own infrastructure to Rexec and manage remote machines
+---
+
+# Working with Agents
+
+Rexec Agents allow you to connect your own servers, workstations, or cloud VMs to Rexec, giving you secure terminal access through the web interface while maintaining full control over your infrastructure.
+
+## What are Agents?
+
+An agent is a lightweight process that runs on your machine and establishes a secure WebSocket connection to Rexec. Once connected, you can:
+
+- Access your machine's terminal through the Rexec web UI
+- Use your actual hardware resources (not limited by Rexec tiers)
+- Keep your data on your own infrastructure
+- Connect multiple machines across different locations
+- Maintain existing development environments
+
+## Agent Limits by Tier
+
+<Accordion title="Free Tier">
+- **Registered Agents**: Not available on free tier
+- **Concurrent Terminals**: 0
+
+Upgrade to Pro to connect your own machines.
+</Accordion>
+
+<Accordion title="Pro Tier">
+- **Registered Agents**: Unlimited registrations
+- **Concurrent Terminals**: Unlimited connections
+- **Session Recording**: Included
+- **Multi-pane Terminals**: Supported
+</Accordion>
+
+<Accordion title="Enterprise Tier">
+- **Registered Agents**: Unlimited
+- **Concurrent Terminals**: Unlimited
+- **Advanced Monitoring**: System stats and metrics
+- **Priority Support**: Dedicated agent assistance
+</Accordion>
+
+## Installing the Agent
+
+### Step 1: Register Your Agent
+
+1. Navigate to **Account → Agents** in the Rexec UI
+2. Click **Register New Agent**
+3. Fill in agent details:
+   - **Name**: Descriptive name (e.g., "office-workstation")
+   - **Description**: Optional notes
+   - **Tags**: Optional labels for organization
+4. Click **Create Agent**
+5. **Save the API token** - it won't be shown again!
+
+### Step 2: Download the Agent Binary
+
+<Tabs>
+  <Tab title="Linux (x64)">
+    ```bash
+    curl -fsSL https://rexec.sh/install-agent.sh | sh
+    # Or download directly:
+    wget https://rexec.sh/downloads/rexec-agent-linux-amd64
+    chmod +x rexec-agent-linux-amd64
+    sudo mv rexec-agent-linux-amd64 /usr/local/bin/rexec-agent
+    ```
+  </Tab>
+  
+  <Tab title="macOS (arm64)">
+    ```bash
+    curl -fsSL https://rexec.sh/install-agent.sh | sh
+    # Or download directly:
+    curl -L https://rexec.sh/downloads/rexec-agent-darwin-arm64 -o rexec-agent
+    chmod +x rexec-agent
+    sudo mv rexec-agent /usr/local/bin/
+    ```
+  </Tab>
+  
+  <Tab title="Windows (x64)">
+    Download from:
+    ```
+    https://rexec.sh/downloads/rexec-agent-windows-amd64.exe
+    ```
+    
+    Or use PowerShell:
+    ```powershell
+    Invoke-WebRequest -Uri "https://rexec.sh/downloads/rexec-agent-windows-amd64.exe" -OutFile "rexec-agent.exe"
+    ```
+  </Tab>
+</Tabs>
+
+### Step 3: Connect Your Agent
+
+```bash
+# Set your agent token
+export REXEC_AGENT_TOKEN="rexec_<your-token-here>"
+
+# Start the agent
+rexec-agent connect --id <agent-id>
+```
+
+**With Configuration File:**
+
+```bash
+# Create config file
+cat > ~/.rexec-agent.yaml <<EOF
+token: rexec_<your-token-here>
+agent_id: <agent-id>
+server: wss://rexec.sh
+EOF
+
+# Start with config
+rexec-agent connect --config ~/.rexec-agent.yaml
+```
+
+## Running as a Service
+
+### systemd (Linux)
+
+Create `/etc/systemd/system/rexec-agent.service`:
+
+```ini
+[Unit]
+Description=Rexec Agent
+After=network.target
+
+[Service]
+Type=simple
+User=rexec
+Environment="REXEC_AGENT_TOKEN=rexec_your_token_here"
+ExecStart=/usr/local/bin/rexec-agent connect --id <agent-id>
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Enable and start:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable rexec-agent
+sudo systemctl start rexec-agent
+sudo systemctl status rexec-agent
+```
+
+### launchd (macOS)
+
+Create `~/Library/LaunchAgents/sh.rexec.agent.plist`:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>sh.rexec.agent</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/local/bin/rexec-agent</string>
+        <string>connect</string>
+        <string>--id</string>
+        <string>YOUR_AGENT_ID</string>
+    </array>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>REXEC_AGENT_TOKEN</key>
+        <string>rexec_your_token_here</string>
+    </dict>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+</dict>
+</plist>
+```
+
+Load the service:
+
+```bash
+launchctl load ~/Library/LaunchAgents/sh.rexec.agent.plist
+launchctl start sh.rexec.agent
+```
+
+## Using Agents from the Web UI
+
+### Connecting to an Agent Terminal
+
+1. Navigate to the **Dashboard**
+2. Find your agent in the container list (marked with a server icon)
+3. Agent status indicators:
+   - 🟢 **online** - Agent is connected and ready
+   - ⚫ **offline** - Agent is not connected
+4. Click **Connect** to open a terminal session
+5. Your terminal opens with the agent's shell
+
+### Agent Terminal Features
+
+**Available:**
+- Real-time terminal access
+- Multi-pane terminal splits (Pro+)
+- Session recording (Pro+)
+- System stats monitoring
+- MFA protection (if enabled)
+
+**Not Available:**
+- Resource limits (uses actual machine resources)
+- Role-based tool installation (use your own setup)
+- Shell theme customization (uses machine's shell)
+
+## Split Panes with Agents
+
+Create multiple independent shell sessions on the same agent:
+
+1. In an agent terminal, click the **Split** button
+2. Each pane gets its own shell session
+3. Sessions are labeled as `main`, `split-{id}`, etc.
+4. All panes share the same file system
+
+**API Example:**
+
+```javascript
+// Connect to main session
+const mainWs = new WebSocket('wss://rexec.sh/api/agents/{agent-id}/terminal?token={token}&id=main');
+
+// Connect to new split pane
+const splitWs = new WebSocket('wss://rexec.sh/api/agents/{agent-id}/terminal?token={token}&id=split-pane-1&newSession=true');
+```
+
+## Managing Agents
+
+### Update Agent Info
+
+```bash
+curl -X PATCH https://rexec.sh/api/agents/<agent-id> \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "production-server",
+    "description": "Main production web server"
+  }'
+```
+
+### Check Agent Status
+
+```bash
+curl https://rexec.sh/api/agents/<agent-id>/status \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+Response:
+```json
+{
+  "status": "online",
+  "connected_at": "2026-03-04T10:00:00Z",
+  "last_ping": "2026-03-04T10:15:00Z",
+  "sessions": 2,
+  "os": "linux",
+  "arch": "amd64",
+  "system_info": {
+    "hostname": "prod-server-01",
+    "num_cpu": 8,
+    "memory": {
+      "total": 16777216000
+    },
+    "disk": {
+      "total": 107374182400
+    }
+  },
+  "stats": {
+    "cpu_percent": 45.2,
+    "memory_used": 8388608000,
+    "memory_percent": 50.0,
+    "disk_used": 53687091200,
+    "disk_percent": 50.0
+  }
+}
+```
+
+### List All Agents
+
+```bash
+curl https://rexec.sh/api/agents \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Delete an Agent
+
+```bash
+curl -X DELETE https://rexec.sh/api/agents/<agent-id> \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+This removes the agent registration. The running agent process will disconnect.
+
+## System Monitoring
+
+Agents automatically report system metrics:
+
+### CPU and Memory
+
+- **CPU Usage**: Current CPU utilization percentage
+- **Memory**: Used vs. total memory
+- **Load Average**: System load (Linux/macOS)
+
+### Disk Space
+
+- **Disk Usage**: Used vs. total disk space
+- **Mount Points**: All mounted filesystems
+
+### Network
+
+- **Connection Status**: Last ping time
+- **WebSocket Health**: Auto-reconnect on disconnect
+
+Metrics update every 30 seconds and appear in the Dashboard.
+
+## Security Best Practices
+
+<Accordion title="Token Management">
+- **Never commit tokens to Git** - use environment variables
+- **Rotate tokens periodically** - regenerate API tokens every 90 days
+- **Use separate tokens per agent** - easier to revoke if compromised
+- **Store securely** - use systemd secrets or macOS Keychain
+</Accordion>
+
+<Accordion title="Network Security">
+- **Use TLS/WSS** - Rexec enforces encrypted WebSocket connections
+- **Firewall rules** - Allow outbound WSS to `rexec.sh:443` only
+- **No inbound ports** - Agent initiates connection, no ports to expose
+- **Origin validation** - Agent validates server certificates
+</Accordion>
+
+<Accordion title="Access Control">
+- **MFA on terminals** - Enable MFA for sensitive agents
+- **Session recording** - Audit terminal activity (Pro+)
+- **Limited permissions** - Run agent as non-root user when possible
+- **Time-based access** - Use short-lived tokens for temporary access
+</Accordion>
+
+## Troubleshooting
+
+<Accordion title="Agent Won't Connect">
+**Check Network:**
+```bash
+# Test WebSocket connectivity
+curl -i -N -H "Connection: Upgrade" \
+  -H "Upgrade: websocket" \
+  https://rexec.sh/health
+```
+
+**Verify Token:**
+```bash
+# Test API authentication
+curl https://rexec.sh/api/agents \
+  -H "Authorization: Bearer rexec_your_token"
+```
+
+**Check Logs:**
+```bash
+# Run agent in foreground to see logs
+rexec-agent connect --id <agent-id> --debug
+
+# systemd logs
+sudo journalctl -u rexec-agent -f
+```
+
+**Common Issues:**
+- **Invalid token**: Token was revoked or agent was deleted
+- **Network restrictions**: Corporate firewall blocking WSS
+- **Wrong agent ID**: Ensure ID matches registration
+</Accordion>
+
+<Accordion title="Agent Shows Offline in UI">
+The agent is considered offline if no heartbeat is received for 2 minutes.
+
+**Possible Causes:**
+- Agent process stopped
+- Network interruption
+- Server restart (agent will auto-reconnect)
+
+**Resolution:**
+```bash
+# Check if agent is running
+ps aux | grep rexec-agent
+
+# Restart agent
+sudo systemctl restart rexec-agent
+
+# Or reconnect manually
+rexec-agent connect --id <agent-id>
+```
+</Accordion>
+
+<Accordion title="Terminal Connection Failed">
+If the UI shows the agent as online but terminal connection fails:
+
+1. **Check agent logs** for shell startup errors
+2. **Verify shell is installed** (bash, zsh, or sh)
+3. **Test shell manually** on the machine: `$SHELL --version`
+4. **Check permissions** - agent user needs shell access
+
+**Debug Mode:**
+```bash
+REXEC_DEBUG=1 rexec-agent connect --id <agent-id>
+```
+</Accordion>
+
+<Accordion title="Multiple Sessions Interfering">
+If you open multiple terminals to the same agent:
+
+- **Main session** is shared by default (same shell)
+- **Split panes** create independent sessions
+- **Use newSession=true** in WebSocket connection to get separate shells
+
+Example:
+```javascript
+// Shared session (default)
+ws://rexec.sh/api/agents/{id}/terminal?id=tab-1
+
+// New independent session
+ws://rexec.sh/api/agents/{id}/terminal?id=tab-2&newSession=true
+```
+</Accordion>
+
+## Advanced Configuration
+
+### Custom Server URL
+
+Connect to a self-hosted Rexec instance:
+
+```bash
+rexec-agent connect \
+  --id <agent-id> \
+  --server wss://rexec.example.com
+```
+
+### Auto-reconnect Settings
+
+```yaml
+# ~/.rexec-agent.yaml
+token: rexec_your_token
+agent_id: abc123
+server: wss://rexec.sh
+reconnect:
+  enabled: true
+  max_retries: -1  # infinite
+  initial_delay: 1s
+  max_delay: 60s
+```
+
+### Proxy Configuration
+
+```bash
+# Use HTTP proxy for WebSocket connection
+export HTTPS_PROXY=http://proxy.company.com:8080
+rexec-agent connect --id <agent-id>
+```
+
+## API Reference
+
+### Register Agent
+
+```bash
+POST /api/agents
+Content-Type: application/json
+Authorization: Bearer {token}
+
+{
+  "name": "my-server",
+  "description": "Production web server",
+  "os": "linux",
+  "arch": "amd64",
+  "shell": "/bin/bash",
+  "tags": ["production", "web"]
+}
+```
+
+### WebSocket Terminal Connection
+
+```
+wss://rexec.sh/api/agents/{agent-id}/terminal
+  ?token={auth-token}
+  &id={connection-id}
+  &newSession={true|false}
+```
+
+**Parameters:**
+- `token` - Your auth JWT or API token
+- `id` - Stable connection ID (for reconnects)
+- `newSession` - Create new shell session (default: false)
+
+**Message Format:**
+
+```javascript
+// Client → Server (input)
+{
+  "type": "input",
+  "data": "ls -la\n"
+}
+
+// Client → Server (resize)
+{
+  "type": "resize",
+  "cols": 120,
+  "rows": 40
+}
+
+// Server → Client (output)
+{
+  "type": "output",
+  "data": "total 24\ndrwxr-xr-x..."
+}
+
+// Server → Client (stats)
+{
+  "type": "stats",
+  "data": {
+    "cpu_percent": 23.5,
+    "memory_percent": 45.2
+  }
+}
+```
+
+## Use Cases
+
+### Development Workstation
+
+Access your powerful desktop from anywhere:
+
+```bash
+# On your workstation
+rexec-agent connect --id workstation-01
+
+# From laptop browser
+# Navigate to rexec.sh → Connect to "workstation-01"
+# Full access to local files, GPU, etc.
+```
+
+### CI/CD Runners
+
+Debug build agents:
+
+```bash
+# Install on CI runner
+curl -fsSL https://rexec.sh/install-agent.sh | sh
+rexec-agent connect --id ci-runner-01 &
+
+# SSH into runner during build
+# Access via Rexec web UI
+```
+
+### Remote Servers
+
+Alternative to SSH for server management:
+
+```bash
+# Install on server
+apt-get update && apt-get install -y wget
+wget https://rexec.sh/downloads/rexec-agent-linux-amd64
+chmod +x rexec-agent-linux-amd64
+./rexec-agent-linux-amd64 connect --id prod-db-01
+
+# Access from web browser (no SSH keys needed)
+```
+
+### IoT/Edge Devices
+
+Manage Raspberry Pi and other edge devices:
+
+```bash
+# On Raspberry Pi
+wget https://rexec.sh/downloads/rexec-agent-linux-arm64
+chmod +x rexec-agent-linux-arm64
+sudo ./rexec-agent-linux-arm64 connect --id pi-sensor-01
+
+# Monitor and debug from anywhere
+```

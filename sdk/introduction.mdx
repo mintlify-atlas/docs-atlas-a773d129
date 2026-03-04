@@ -1,0 +1,156 @@
+---
+title: 'SDK Overview'
+description: 'Official SDKs for interacting with Rexec programmatically'
+---
+
+# SDK Overview
+
+Rexec provides official SDKs in multiple programming languages to help you integrate Terminal as a Service into your applications. All SDKs offer a consistent API for managing containers, files, and terminal connections.
+
+## Available SDKs
+
+<CardGroup cols={2}>
+  <Card title="Go" icon="golang" href="/sdk/go">
+    Native Go SDK with full type safety and context support
+  </Card>
+  <Card title="JavaScript/TypeScript" icon="js" href="/sdk/javascript">
+    Universal SDK for Node.js and browsers with TypeScript support
+  </Card>
+  <Card title="Python" icon="python" href="/sdk/python">
+    Async-first Python SDK with type hints and context managers
+  </Card>
+  <Card title="Rust" icon="rust" href="/sdk/rust">
+    Memory-safe Rust SDK with async/await and builder patterns
+  </Card>
+  <Card title="PHP" icon="php" href="/sdk/php">
+    Modern PHP SDK with PSR-compatible HTTP client
+  </Card>
+  <Card title="Ruby" icon="gem" href="/sdk/ruby">
+    Idiomatic Ruby SDK with blocks and concurrent operations
+  </Card>
+  <Card title=".NET" icon="microsoft" href="/sdk/dotnet">
+    Cross-platform .NET SDK with async/await and LINQ support
+  </Card>
+  <Card title="Java" icon="java" href="/sdk/java">
+    Enterprise-ready Java SDK with builder patterns
+  </Card>
+</CardGroup>
+
+## Common Features
+
+All SDKs provide:
+
+### Container Management
+- Create, start, stop, and delete containers
+- List and inspect containers
+- Configure environment variables and labels
+- Execute commands in containers
+
+### File Operations
+- List directory contents
+- Upload and download files
+- Create directories
+- Delete files and directories
+
+### Terminal Connections
+- Real-time WebSocket-based terminal access
+- Send commands and receive output
+- Terminal resizing support
+- Event-driven or streaming APIs
+
+## Authentication
+
+All SDKs use Bearer token authentication:
+
+```bash
+# Get your API token from the Rexec dashboard
+Authorization: Bearer your-api-token
+```
+
+Tokens are passed during client initialization:
+
+<CodeGroup>
+```go Go
+client := rexec.NewClient(
+    "https://your-instance.com",
+    "your-api-token"
+)
+```
+
+```typescript JavaScript/TypeScript
+const client = new RexecClient({
+  baseURL: 'https://your-instance.com',
+  token: 'your-api-token'
+});
+```
+
+```python Python
+client = RexecClient(
+    "https://your-instance.com",
+    "your-api-token"
+)
+```
+
+```rust Rust
+let client = RexecClient::new(
+    "https://your-instance.com",
+    "your-api-token"
+);
+```
+</CodeGroup>
+
+## Quick Example
+
+Here's a simple example showing container creation and terminal interaction:
+
+<CodeGroup>
+```go Go
+container, err := client.Containers.Create(ctx, &rexec.CreateContainerRequest{
+    Image: "ubuntu:24.04",
+    Name:  "my-sandbox",
+})
+
+term, err := client.Terminal.Connect(ctx, container.ID)
+term.Write([]byte("echo 'Hello World'\n"))
+```
+
+```typescript JavaScript/TypeScript
+const container = await client.containers.create({
+  image: 'ubuntu:24.04',
+  name: 'my-sandbox'
+});
+
+const terminal = await client.terminal.connect(container.id);
+terminal.write('echo "Hello World"\n');
+```
+
+```python Python
+container = await client.containers.create(
+    image="ubuntu:24.04",
+    name="my-sandbox"
+)
+
+term = await client.terminal.connect(container.id)
+await term.write(b"echo 'Hello World'\n")
+```
+
+```rust Rust
+let container = client.containers()
+    .create(CreateContainerRequest::new("ubuntu:24.04")
+        .name("my-sandbox"))
+    .await?;
+
+let mut term = client.terminal().connect(&container.id).await?;
+term.write(b"echo 'Hello World'\n").await?;
+```
+</CodeGroup>
+
+## Getting Help
+
+- **GitHub**: [github.com/PipeOpsHQ/rexec](https://github.com/PipeOpsHQ/rexec)
+- **Issues**: Report bugs or request features on GitHub
+- **Community**: Join our Discord for SDK support
+
+## Contributing
+
+All SDKs are open source under the MIT License. Contributions are welcome! See each SDK's repository for contribution guidelines.

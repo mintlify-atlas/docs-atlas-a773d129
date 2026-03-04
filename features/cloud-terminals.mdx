@@ -1,0 +1,276 @@
+---
+title: 'Cloud-Based Disposable Terminals'
+description: 'On-demand Linux terminals with Docker isolation and instant provisioning'
+---
+
+<Info>Create secure, isolated terminal environments in seconds with full Docker isolation and automatic cleanup.</Info>
+
+## What Are Cloud Terminals?
+
+Rexec provides instant, disposable Linux terminals running in isolated Docker containers. Each terminal is a complete Linux environment with your chosen distribution, tools, and configuration — ready in seconds.
+
+### Key Benefits
+
+<CardGroup cols={2}>
+  <Card title="Instant Provisioning" icon="bolt">
+    Launch terminals in under 10 seconds. Images are pre-cached for immediate availability.
+  </Card>
+  
+  <Card title="Full Isolation" icon="shield">
+    Every terminal runs in its own Docker container with gVisor sandboxing for enhanced security.
+  </Card>
+  
+  <Card title="50+ Linux Distros" icon="linux">
+    Choose from Ubuntu, Fedora, Alpine, Kali, Arch, and many more distributions.
+  </Card>
+  
+  <Card title="Persistent Volumes" icon="hard-drive">
+    Your files persist across terminal restarts with dedicated Docker volumes.
+  </Card>
+</CardGroup>
+
+## Creating a Terminal
+
+### From the Dashboard
+
+1. Click **"New Terminal"** on the dashboard
+2. Select your preferred Linux distribution
+3. Choose a role template (optional):
+   - **Python** - Pre-installed with Python 3, pip, virtualenv
+   - **Node.js** - Node.js LTS, npm, yarn
+   - **Go** - Go toolchain and common libraries
+   - **Rust** - Rust with cargo and rustup
+   - **Docker** - Docker-in-Docker support
+   - **Barebone** - Minimal setup for fastest startup
+4. Configure resources (memory, CPU, disk)
+5. Click **"Create"**
+
+<Note>First-time image pulls may take 30-60 seconds. Subsequent launches are near-instant.</Note>
+
+### Resource Customization
+
+Adjust resources based on your workload:
+
+| Tier | Memory | CPU | Disk |
+|------|--------|-----|------|
+| **Free** | Up to 2GB | Up to 2 vCPU | Up to 8GB |
+| **Pro** | Up to 4GB | Up to 4 vCPU | Up to 16GB |
+| **Enterprise** | Custom | Custom | Custom |
+
+<Card title="Pro Tip" icon="lightbulb">
+  Start with 1GB RAM and scale up if needed. Most development tasks run smoothly on modest resources.
+</Card>
+
+## Available Distributions
+
+### Popular Choices
+
+```bash
+# Debian-based
+ubuntu:24.04      # Ubuntu 24.04 LTS (recommended)
+ubuntu:22.04      # Ubuntu 22.04 LTS
+debian:12         # Debian Bookworm
+kali:latest       # Kali Linux (security testing)
+
+# Red Hat-based
+fedora:41         # Fedora 41 (latest)
+rocky:9           # Rocky Linux 9
+alma:9            # AlmaLinux 9
+
+# Arch-based
+archlinux         # Arch Linux (rolling)
+manjaro           # Manjaro (user-friendly Arch)
+
+# Minimal
+alpine:3.21       # Alpine Linux (5MB base)
+busybox:1.37      # BusyBox (ultra-minimal)
+
+# Cloud
+amazonlinux:2023  # Amazon Linux 2023
+azurelinux:3.0    # Azure Linux
+```
+
+### Specialized Distributions
+
+<Tabs>
+  <Tab title="Security & Pentesting">
+    ```bash
+    kali              # Kali Linux
+    parrot-security   # Parrot Security OS
+    blackarch         # BlackArch
+    ```
+  </Tab>
+  
+  <Tab title="Development">
+    ```bash
+    ubuntu:24.04      # General development
+    fedora:41         # Cutting-edge packages
+    nixos             # Reproducible builds
+    ```
+  </Tab>
+  
+  <Tab title="Minimal/Embedded">
+    ```bash
+    alpine:3.21       # Minimal secure
+    busybox:1.37      # Ultra-minimal
+    tinycore          # Tiny Core Linux
+    ```
+  </Tab>
+</Tabs>
+
+## Enhanced Shell Features
+
+Rexec terminals come with productivity enhancements:
+
+### Auto-Configuration
+
+- **Zsh with Oh-My-Zsh** - Modern shell with plugins
+- **Syntax highlighting** - Color-coded commands
+- **Auto-suggestions** - Command completion from history
+- **Git aliases** - Common shortcuts (gst, gco, glog)
+- **System stats** - Resource usage in prompt
+
+### Tmux Integration
+
+<Info>Enable tmux during creation for persistent sessions that survive disconnects.</Info>
+
+```bash
+# Your session persists even if you close the browser
+# Reconnect and find everything exactly as you left it
+```
+
+## Managing Terminals
+
+### Starting & Stopping
+
+```bash
+# Terminals auto-stop after 1 hour of inactivity (configurable)
+# Restart anytime from the dashboard — volumes persist
+```
+
+<Card title="Idle Timeout" icon="clock">
+  Free tier: 1 hour idle timeout  
+  Pro/Enterprise: Configurable up to 24 hours
+</Card>
+
+### Resource Adjustments
+
+Change resources without losing data:
+
+1. Click **Settings** on your terminal card
+2. Adjust memory, CPU, or disk
+3. Click **Save** — terminal will briefly restart
+4. Reconnect automatically
+
+<Warning>Changing resources triggers a container restart. Active sessions will disconnect momentarily.</Warning>
+
+## Container Isolation
+
+### Security Model
+
+Each terminal runs with:
+
+- **Isolated filesystem** - Dedicated Docker volume
+- **Network isolation** - Separate network namespace
+- **Resource limits** - Enforced memory/CPU caps
+- **gVisor sandboxing** - Extra layer of kernel isolation (Pro+)
+
+### What's Shared?
+
+<Tabs>
+  <Tab title="Isolated">
+    - Filesystem (except shared volumes)
+    - Process space
+    - Network stack
+    - User namespace
+  </Tab>
+  
+  <Tab title="Shared">
+    - Container host resources
+    - Docker daemon access (if Docker-in-Docker)
+    - External network (with firewall)
+  </Tab>
+</Tabs>
+
+## Session Limits
+
+### Guest Users
+
+- **50-hour session limit** per container
+- Containers expire automatically
+- No persistent storage after expiration
+
+### Authenticated Users
+
+| Tier | Concurrent Terminals | Storage |
+|------|---------------------|----------|
+| **Free** | Up to 5 | 40GB total |
+| **Pro** | Up to 10 | 160GB total |
+| **Enterprise** | Unlimited | Custom |
+
+## Best Practices
+
+<Card title="Fast Startup Tips" icon="rocket">
+  - Use **barebone** role for instant launch
+  - Keep terminals under 2GB RAM unless needed
+  - Stop unused terminals to free resources
+</Card>
+
+<Card title="Data Persistence" icon="database">
+  - All files in `/home/user` persist across restarts
+  - Install tools once — they'll be there next time
+  - Use volumes for large datasets
+</Card>
+
+<Card title="Resource Efficiency" icon="gauge">
+  - Alpine Linux uses ~50MB RAM (vs 200MB+ for Ubuntu)
+  - Start small, scale up only if needed
+  - Delete old terminals to stay within limits
+</Card>
+
+## Advanced: Custom Images
+
+<Note>Pro and Enterprise users can use custom Docker images from public registries.</Note>
+
+```bash
+# Supported registries:
+- Docker Hub (docker.io)
+- GitHub Container Registry (ghcr.io)
+- Google Container Registry (gcr.io)
+- Amazon ECR (public.ecr.aws)
+
+# Example custom images:
+ghcr.io/your-org/dev-environment:latest
+docker.io/library/golang:1.21-alpine
+```
+
+## Configuration Reference
+
+Default environment variables in all containers:
+
+```bash
+HOME=/home/user
+USER=user
+SHELL=/bin/bash  # or /bin/zsh if enhanced shell enabled
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+```
+
+## Related Features
+
+<CardGroup cols={2}>
+  <Card title="BYOS Agent" href="/features/agent-byos" icon="server">
+    Connect your own servers as terminals
+  </Card>
+  
+  <Card title="Collaboration" href="/features/collaboration" icon="users">
+    Share terminals with your team
+  </Card>
+  
+  <Card title="SSH Access" href="/features/ssh-access" icon="terminal">
+    Connect via native SSH client
+  </Card>
+  
+  <Card title="Session Recording" href="/features/session-recording" icon="video">
+    Record and replay terminal sessions
+  </Card>
+</CardGroup>

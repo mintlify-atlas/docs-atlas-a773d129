@@ -1,0 +1,550 @@
+---
+title: "Manage Containers"
+description: "Start, stop, delete, and update container operations"
+---
+
+Manage the lifecycle of your containers with these operations.
+
+## Start Container
+
+```
+POST /api/containers/:id/start
+```
+
+Starts a stopped container. If the container was removed from Docker but exists in the database, it will be automatically recreated with the same configuration and data.
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  Container ID (Docker ID or database ID)
+</ParamField>
+
+### Request Headers
+
+<ParamField header="Authorization" type="string" required>
+  Bearer token for authentication
+</ParamField>
+
+### Response
+
+<ResponseField name="message" type="string">
+  Success message: "container started" or "container recreated and started"
+</ResponseField>
+
+<ResponseField name="id" type="string">
+  Container Docker ID
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Container name
+</ResponseField>
+
+<ResponseField name="status" type="string">
+  New status: "running"
+</ResponseField>
+
+<ResponseField name="recreated" type="boolean">
+  True if container was recreated (only present when recreated)
+</ResponseField>
+
+<ResponseField name="volume_kept" type="boolean">
+  True if volume data was preserved (only present when recreated)
+</ResponseField>
+
+### Status Codes
+
+- **200 OK** - Container started successfully
+- **401 Unauthorized** - Missing or invalid API token
+- **403 Forbidden** - Guest session expired or insufficient permissions
+- **404 Not Found** - Container not found
+- **500 Internal Server Error** - Failed to start container
+
+### Examples
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://your-rexec-instance.com/api/containers/a3b5c7d9e1f2/start \
+  -H "Authorization: Bearer YOUR_API_TOKEN"
+```
+
+```go Go SDK
+package main
+
+import (
+    "context"
+    "log"
+
+    "github.com/rexec/rexec/sdk/go"
+)
+
+func main() {
+    client := rexec.NewClient(
+        "https://your-rexec-instance.com",
+        "YOUR_API_TOKEN",
+    )
+
+    err := client.Containers.Start(context.Background(), "a3b5c7d9e1f2")
+    if err != nil {
+        log.Fatal(err)
+    }
+}
+```
+
+```javascript JavaScript/TypeScript
+import { RexecClient } from '@rexec/sdk';
+
+const client = new RexecClient({
+  baseURL: 'https://your-rexec-instance.com',
+  token: 'YOUR_API_TOKEN'
+});
+
+await client.containers.start('a3b5c7d9e1f2');
+```
+
+```python Python
+import requests
+
+url = "https://your-rexec-instance.com/api/containers/a3b5c7d9e1f2/start"
+headers = {"Authorization": "Bearer YOUR_API_TOKEN"}
+
+response = requests.post(url, headers=headers)
+print(response.json())
+```
+
+</CodeGroup>
+
+### Response Example
+
+```json
+{
+  "message": "container started",
+  "id": "a3b5c7d9e1f2",
+  "name": "dev-environment",
+  "status": "running"
+}
+```
+
+### Recreation Response
+
+```json
+{
+  "message": "container recreated and started",
+  "id": "f9e8d7c6b5a4",
+  "old_id": "a3b5c7d9e1f2",
+  "name": "dev-environment",
+  "status": "running",
+  "recreated": true,
+  "volume_kept": true
+}
+```
+
+<Note>
+  **Automatic Recreation**: If a container was removed from the Docker host but still exists in the database, starting it will automatically recreate the container with the same configuration. Your data is preserved if the volume still exists.
+</Note>
+
+---
+
+## Stop Container
+
+```
+POST /api/containers/:id/stop
+```
+
+Stops a running container. The container's data is preserved and can be started again later.
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  Container ID (Docker ID or database ID)
+</ParamField>
+
+### Request Headers
+
+<ParamField header="Authorization" type="string" required>
+  Bearer token for authentication
+</ParamField>
+
+### Response
+
+<ResponseField name="message" type="string">
+  Success message: "container stopped"
+</ResponseField>
+
+<ResponseField name="id" type="string">
+  Container Docker ID
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Container name
+</ResponseField>
+
+<ResponseField name="status" type="string">
+  New status: "stopped"
+</ResponseField>
+
+### Status Codes
+
+- **200 OK** - Container stopped successfully
+- **401 Unauthorized** - Missing or invalid API token
+- **404 Not Found** - Container not found
+- **500 Internal Server Error** - Failed to stop container
+
+### Examples
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://your-rexec-instance.com/api/containers/a3b5c7d9e1f2/stop \
+  -H "Authorization: Bearer YOUR_API_TOKEN"
+```
+
+```go Go SDK
+err := client.Containers.Stop(context.Background(), "a3b5c7d9e1f2")
+if err != nil {
+    log.Fatal(err)
+}
+```
+
+```javascript JavaScript/TypeScript
+await client.containers.stop('a3b5c7d9e1f2');
+```
+
+```python Python
+url = "https://your-rexec-instance.com/api/containers/a3b5c7d9e1f2/stop"
+response = requests.post(url, headers={"Authorization": "Bearer YOUR_API_TOKEN"})
+```
+
+</CodeGroup>
+
+### Response Example
+
+```json
+{
+  "message": "container stopped",
+  "id": "a3b5c7d9e1f2",
+  "name": "dev-environment",
+  "status": "stopped"
+}
+```
+
+<Info>
+  **For Agents**: Stopping an agent (ID with `agent:` prefix) disconnects the WebSocket connection but doesn't affect the remote server. The agent can reconnect automatically.
+</Info>
+
+---
+
+## Delete Container
+
+```
+DELETE /api/containers/:id
+```
+
+Deletes a container. This is a soft delete - the container is stopped and marked as deleted in the database. Data may be retained based on your instance's cleanup policy.
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  Container ID (Docker ID or database ID)
+</ParamField>
+
+### Request Headers
+
+<ParamField header="Authorization" type="string" required>
+  Bearer token for authentication
+</ParamField>
+
+### Response
+
+<ResponseField name="message" type="string">
+  Success message: "container deleted"
+</ResponseField>
+
+<ResponseField name="id" type="string">
+  Container Docker ID
+</ResponseField>
+
+<ResponseField name="db_id" type="string">
+  Container database ID
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Container name
+</ResponseField>
+
+### Status Codes
+
+- **200 OK** - Container deleted successfully
+- **401 Unauthorized** - Missing or invalid API token
+- **404 Not Found** - Container not found
+- **500 Internal Server Error** - Failed to delete container
+
+### Examples
+
+<CodeGroup>
+
+```bash cURL
+curl -X DELETE https://your-rexec-instance.com/api/containers/a3b5c7d9e1f2 \
+  -H "Authorization: Bearer YOUR_API_TOKEN"
+```
+
+```go Go SDK
+err := client.Containers.Delete(context.Background(), "a3b5c7d9e1f2")
+if err != nil {
+    log.Fatal(err)
+}
+```
+
+```javascript JavaScript/TypeScript
+await client.containers.delete('a3b5c7d9e1f2');
+```
+
+```python Python
+url = "https://your-rexec-instance.com/api/containers/a3b5c7d9e1f2"
+response = requests.delete(url, headers={"Authorization": "Bearer YOUR_API_TOKEN"})
+```
+
+</CodeGroup>
+
+### Response Example
+
+```json
+{
+  "message": "container deleted",
+  "id": "a3b5c7d9e1f2",
+  "db_id": "550e8400-e29b-41d4-a716-446655440000",
+  "name": "dev-environment"
+}
+```
+
+<Warning>
+  **Data Deletion**: Deleting a container stops it and removes it from Docker. Volume data may be retained based on your instance configuration. Check with your administrator about data retention policies.
+</Warning>
+
+---
+
+## Update Container Settings
+
+```
+PATCH /api/containers/:id
+```
+
+Updates container settings including name and resource allocation. Resource changes require recreating the container (it will be automatically restarted).
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  Container ID (Docker ID or database ID)
+</ParamField>
+
+### Request Headers
+
+<ParamField header="Authorization" type="string" required>
+  Bearer token for authentication
+</ParamField>
+
+<ParamField header="Content-Type" type="string" required>
+  Must be `application/json`
+</ParamField>
+
+### Request Body
+
+<ParamField body="name" type="string" required>
+  New container name (1-64 characters, alphanumeric and hyphens)
+</ParamField>
+
+<ParamField body="memory_mb" type="integer" required>
+  Memory allocation in MB (validated against tier limits)
+</ParamField>
+
+<ParamField body="cpu_shares" type="integer" required>
+  CPU allocation in millicores (validated against tier limits)
+</ParamField>
+
+<ParamField body="disk_mb" type="integer" required>
+  Disk quota in MB (validated against tier limits)
+</ParamField>
+
+### Response
+
+<ResponseField name="message" type="string">
+  Success message: "settings updated"
+</ResponseField>
+
+<ResponseField name="restarted" type="boolean">
+  Whether the container was restarted due to resource changes
+</ResponseField>
+
+<ResponseField name="container" type="object">
+  <Expandable title="Updated Container">
+    <ResponseField name="container.id" type="string">
+      Container Docker ID (may be new if restarted)
+    </ResponseField>
+    
+    <ResponseField name="container.db_id" type="string">
+      Database record ID
+    </ResponseField>
+    
+    <ResponseField name="container.name" type="string">
+      Updated name
+    </ResponseField>
+    
+    <ResponseField name="container.image" type="string">
+      Base image
+    </ResponseField>
+    
+    <ResponseField name="container.status" type="string">
+      Current status (usually "running")
+    </ResponseField>
+    
+    <ResponseField name="container.role" type="string">
+      Development role
+    </ResponseField>
+    
+    <ResponseField name="container.resources" type="object">
+      Updated resource allocation
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Status Codes
+
+- **200 OK** - Settings updated successfully
+- **400 Bad Request** - Invalid parameters
+- **401 Unauthorized** - Missing or invalid API token
+- **404 Not Found** - Container not found
+- **500 Internal Server Error** - Failed to update settings
+
+### Examples
+
+<CodeGroup>
+
+```bash cURL
+curl -X PATCH https://your-rexec-instance.com/api/containers/a3b5c7d9e1f2 \
+  -H "Authorization: Bearer YOUR_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "production-api",
+    "memory_mb": 4096,
+    "cpu_shares": 4000,
+    "disk_mb": 20480
+  }'
+```
+
+```javascript JavaScript/TypeScript
+// Note: Not available in SDK yet - use fetch directly
+const response = await fetch(
+  `https://your-rexec-instance.com/api/containers/a3b5c7d9e1f2`,
+  {
+    method: 'PATCH',
+    headers: {
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      name: 'production-api',
+      memory_mb: 4096,
+      cpu_shares: 4000,
+      disk_mb: 20480
+    })
+  }
+);
+```
+
+```python Python
+import requests
+
+url = "https://your-rexec-instance.com/api/containers/a3b5c7d9e1f2"
+headers = {
+    "Authorization": "Bearer YOUR_API_TOKEN",
+    "Content-Type": "application/json"
+}
+data = {
+    "name": "production-api",
+    "memory_mb": 4096,
+    "cpu_shares": 4000,
+    "disk_mb": 20480
+}
+
+response = requests.patch(url, json=data, headers=headers)
+print(response.json())
+```
+
+</CodeGroup>
+
+### Response Example
+
+```json
+{
+  "message": "settings updated",
+  "restarted": true,
+  "container": {
+    "id": "f9e8d7c6b5a4",
+    "db_id": "550e8400-e29b-41d4-a716-446655440000",
+    "name": "production-api",
+    "image": "ubuntu:24.04",
+    "status": "running",
+    "role": "node",
+    "resources": {
+      "memory_mb": 4096,
+      "cpu_shares": 4000,
+      "disk_mb": 20480
+    }
+  }
+}
+```
+
+<Note>
+  **Resource Changes**: Changing memory, CPU, or disk resources requires recreating the container with gVisor. The container is automatically stopped, removed, and recreated with the new limits. Your data is preserved on the volume.
+</Note>
+
+<Info>
+  **Role Reinstallation**: If disk size changes, development tools (role packages) are automatically reinstalled in the background. The container is usable immediately while installation completes.
+</Info>
+
+---
+
+## Error Responses
+
+All management endpoints return consistent error responses:
+
+```json
+{
+  "error": "error description"
+}
+```
+
+Common errors:
+
+- **"unauthorized"** - Invalid or missing API token
+- **"container not found"** - Container ID doesn't exist or you don't have access
+- **"not authorized"** - Container belongs to another user
+- **"guest session expired"** - Guest users cannot restart expired containers
+- **"failed to start container"** / **"failed to stop container"** - Docker operation failed
+
+## WebSocket Events
+
+All container management operations trigger real-time WebSocket events:
+
+```json
+{
+  "type": "container_started",
+  "data": {
+    "id": "a3b5c7d9e1f2",
+    "name": "dev-environment",
+    "status": "running"
+  }
+}
+```
+
+Event types:
+- `container_started`
+- `container_stopped`
+- `container_deleted`
+- `container_updated`
+
+## See Also
+
+- [Create Container](/api/containers/create) - Create new containers
+- [List Containers](/api/containers/list) - View all containers
+- [Terminal API](/api/terminal/websocket) - Connect to container terminals

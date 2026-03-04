@@ -1,0 +1,532 @@
+---
+title: Authentication
+description: Authenticate with Rexec using JWT tokens, OAuth, or API tokens
+---
+
+## Overview
+
+Rexec provides multiple authentication methods to suit different use cases:
+
+- **JWT Authentication** - Session-based authentication with configurable duration
+- **OAuth 2.0 (PipeOps)** - Federated authentication with PKCE flow
+- **API Tokens** - Long-lived tokens for programmatic access
+- **Guest Access** - Temporary 50-hour sessions without authentication
+- **Multi-Factor Authentication (MFA)** - TOTP-based 2FA for enhanced security
+
+## Authentication Methods
+
+### JWT Authentication
+
+JWT tokens are issued after successful authentication and include user identity, tier, and subscription status.
+
+**Token Claims:**
+```json
+{
+  "user_id": "uuid",
+  "email": "user@example.com",
+  "username": "username",
+  "tier": "free|pro|enterprise|guest",
+  "subscription_active": true,
+  "guest": false,
+  "exp": 1234567890,
+  "iat": 1234567890,
+  "sid": "session-id"
+}
+```
+
+**Session Duration:**
+- **Guest users**: 50 hours (fixed)
+- **Authenticated users**: Configurable (default 90 days)
+- **Custom duration**: Set via `session_duration_minutes` in user profile
+
+### Using JWT Tokens
+
+Include the JWT token in the `Authorization` header:
+
+```bash
+curl -H "Authorization: Bearer YOUR_JWT_TOKEN" \
+  https://api.rexec.io/api/profile
+```
+
+---
+
+## Guest Login
+
+Create a temporary 50-hour session without OAuth authentication.
+
+<CodeGroup>
+```bash Request
+POST /api/auth/guest
+Content-Type: application/json
+
+{
+  "username": "johndoe",
+  "email": "john@example.com"
+}
+```
+
+```json Response
+{
+  "token": "eyJhbGciOiJIUzI1NiIs...",
+  "user": {
+    "id": "uuid",
+    "email": "john@example.com",
+    "username": "johndoe",
+    "tier": "guest",
+    "created_at": "2024-01-15T10:00:00Z"
+  },
+  "guest": true,
+  "expires_in": 180000,
+  "returning_guest": false,
+  "message": "Guest session active for 50 hours. Sign in with PipeOps for unlimited sessions."
+}
+```
+</CodeGroup>
+
+<ParamField path="username" type="string" required>
+  Username (2-30 characters, alphanumeric with underscores/hyphens)
+</ParamField>
+
+<ParamField path="email" type="string">
+  Optional email for returning guest recognition
+</ParamField>
+
+<ResponseField name="token" type="string">
+  JWT token valid for 50 hours
+</ResponseField>
+
+<ResponseField name="expires_in" type="number">
+  Token expiration in seconds (180000 = 50 hours)
+</ResponseField>
+
+<ResponseField name="returning_guest" type="boolean">
+  True if email matched an existing guest session
+</ResponseField>
+
+<Note>
+  Guest sessions are limited to 50 hours and have restricted resource limits. For production use, authenticate via OAuth.
+</Note>
+
+---
+
+## OAuth 2.0 Flow (PipeOps)
+
+Rexec uses OAuth 2.0 with PKCE for secure federated authentication through PipeOps.
+
+### Step 1: Get Authorization URL
+
+<CodeGroup>
+```bash Request
+GET /api/auth/oauth/url
+```
+
+```json Response
+{
+  "auth_url": "https://staging.pipeops.sh/auth/signin?response_type=code&client_id=...",
+  "state": "random-state-string"
+}
+```
+</CodeGroup>
+
+<ResponseField name="auth_url" type="string">
+  PipeOps authorization URL with PKCE challenge
+</ResponseField>
+
+<ResponseField name="state" type="string">
+  CSRF protection state parameter (stored in secure cookie)
+</ResponseField>
+
+### Step 2: User Authorization
+
+Redirect the user to the `auth_url`. After authorization, PipeOps redirects back to:
+
+```
+GET /api/auth/callback?code=AUTH_CODE&state=STATE
+```
+
+### Step 3: Token Exchange
+
+The callback endpoint automatically:
+1. Validates the state parameter
+2. Exchanges the authorization code for an access token
+3. Fetches user info from PipeOps
+4. Creates or updates the user account
+5. Returns a JWT token
+
+**Response:**
+The callback renders an HTML page that posts the token to the parent window:
+
+```javascript
+{
+  token: "eyJhbGciOiJIUzI1NiIs...",
+  user: {
+    id: "uuid",
+    email: "user@example.com",
+    username: "username",
+    tier: "pro",
+    subscription_active: true
+  }
+}
+```
+
+<Note>
+  **Security**: OAuth uses PKCE (Proof Key for Code Exchange) to prevent authorization code interception attacks. The code verifier and state are stored in secure HTTP-only cookies.
+</Note>
+
+---
+
+## Multi-Factor Authentication (MFA)
+
+Rexec supports TOTP-based MFA (compatible with Google Authenticator, Authy, etc.) with backup codes.
+
+### Setup MFA
+
+Initiate MFA setup and receive a secret for your authenticator app.
+
+<CodeGroup>
+```bash Request
+POST /api/mfa/setup
+Authorization: Bearer YOUR_TOKEN
+```
+
+```json Response
+{
+  "secret": "JBSWY3DPEHPK3PXP",
+  "otp_url": "otpauth://totp/Rexec:user@example.com?secret=JBSWY3DPEHPK3PXP&issuer=Rexec"
+}
+```
+</CodeGroup>
+
+<ResponseField name="secret" type="string">
+  Base32-encoded TOTP secret (store securely)
+</ResponseField>
+
+<ResponseField name="otp_url" type="string">
+  OTP URL for QR code generation (otpauth:// URI)
+</ResponseField>
+
+### Verify and Enable MFA
+
+Verify the TOTP code to enable MFA and receive backup codes.
+
+<CodeGroup>
+```bash Request
+POST /api/mfa/verify
+Authorization: Bearer YOUR_TOKEN
+Content-Type: application/json
+
+{
+  "secret": "JBSWY3DPEHPK3PXP",
+  "code": "123456"
+}
+```
+
+```json Response
+{
+  "message": "MFA enabled successfully",
+  "backup_codes": [
+    "2K3F-9H7L",
+    "8N4J-2M6P",
+    "7R5T-3Q9W"
+  ]
+}
+```
+</CodeGroup>
+
+<ParamField path="secret" type="string" required>
+  TOTP secret from setup endpoint
+</ParamField>
+
+<ParamField path="code" type="string" required>
+  6-digit TOTP code from authenticator app
+</ParamField>
+
+<ResponseField name="backup_codes" type="string[]">
+  10 one-time backup codes (save securely!)
+</ResponseField>
+
+<Warning>
+  **Save backup codes immediately!** They are only shown once and cannot be retrieved later. Each backup code can only be used once.
+</Warning>
+
+### MFA Login Flow
+
+When MFA is enabled, the OAuth callback returns an intermediate MFA token:
+
+1. Complete OAuth flow normally
+2. If MFA is enabled, receive a 10-minute MFA token
+3. Prompt user for TOTP code
+4. Complete MFA login to receive full auth token
+
+<CodeGroup>
+```bash Request
+POST /api/mfa/complete-login
+Authorization: Bearer MFA_TOKEN
+Content-Type: application/json
+
+{
+  "code": "123456"
+}
+```
+
+```json Response
+{
+  "token": "eyJhbGciOiJIUzI1NiIs...",
+  "user": {
+    "id": "uuid",
+    "email": "user@example.com",
+    "username": "username",
+    "tier": "pro",
+    "mfa_enabled": true
+  }
+}
+```
+</CodeGroup>
+
+<ParamField path="code" type="string" required>
+  6-digit TOTP code or 8-character backup code
+</ParamField>
+
+### Disable MFA
+
+<CodeGroup>
+```bash Request
+DELETE /api/mfa/disable
+Authorization: Bearer YOUR_TOKEN
+Content-Type: application/json
+
+{
+  "code": "123456"
+}
+```
+
+```json Response
+{
+  "message": "MFA disabled successfully"
+}
+```
+</CodeGroup>
+
+### Regenerate Backup Codes
+
+<CodeGroup>
+```bash Request
+POST /api/mfa/backup-codes/regenerate
+Authorization: Bearer YOUR_TOKEN
+Content-Type: application/json
+
+{
+  "code": "123456"
+}
+```
+
+```json Response
+{
+  "message": "Backup codes regenerated",
+  "backup_codes": [
+    "5P2W-7K9M",
+    "3L8N-4J6Q"
+  ]
+}
+```
+</CodeGroup>
+
+---
+
+## User Profile
+
+Retrieve the authenticated user's profile and resource limits.
+
+<CodeGroup>
+```bash Request
+GET /api/profile
+Authorization: Bearer YOUR_TOKEN
+```
+
+```json Response
+{
+  "user": {
+    "id": "uuid",
+    "email": "user@example.com",
+    "username": "johndoe",
+    "name": "John Doe",
+    "first_name": "John",
+    "last_name": "Doe",
+    "avatar": "https://avatar.url/image.png",
+    "verified": true,
+    "tier": "pro",
+    "created_at": "2024-01-15T10:00:00Z",
+    "updated_at": "2024-01-15T10:00:00Z",
+    "is_admin": false,
+    "mfa_enabled": true,
+    "allowed_ips": ["192.168.1.0/24"],
+    "screen_lock_enabled": true,
+    "lock_after_minutes": 15,
+    "session_duration_minutes": 129600
+  },
+  "stats": {
+    "container_count": 5,
+    "container_limit": 10,
+    "ssh_keys": 3
+  },
+  "limits": {
+    "containers": 10,
+    "max_agents": 5,
+    "memory_mb": 8192,
+    "cpu_shares": 2048,
+    "disk_mb": 20480
+  }
+}
+```
+</CodeGroup>
+
+### Update Profile
+
+<CodeGroup>
+```bash Request
+PUT /api/profile
+Authorization: Bearer YOUR_TOKEN
+Content-Type: application/json
+
+{
+  "username": "newusername",
+  "first_name": "John",
+  "last_name": "Doe",
+  "allowed_ips": ["192.168.1.0/24", "10.0.0.1"],
+  "session_duration_minutes": 43200
+}
+```
+
+```json Response
+{
+  "user": { ... },
+  "token": "eyJhbGciOiJIUzI1NiIs..."
+}
+```
+</CodeGroup>
+
+<ParamField path="username" type="string">
+  Username (2-50 characters)
+</ParamField>
+
+<ParamField path="allowed_ips" type="string[]">
+  IP whitelist (CIDR notation supported: `192.168.1.0/24`)
+</ParamField>
+
+<ParamField path="session_duration_minutes" type="number">
+  Session duration in minutes (default 129600 = 90 days)
+</ParamField>
+
+<Note>
+  **IP Whitelisting**: When `allowed_ips` is set, only requests from those IPs/subnets are allowed. Empty array clears the whitelist.
+</Note>
+
+---
+
+## Session Management
+
+Rexec tracks active sessions for security and supports single-session mode.
+
+### Session Features
+
+- **Session Tracking**: All logins create a tracked session with IP and user agent
+- **Session Revocation**: Tokens with revoked sessions are rejected
+- **Single Session Mode**: Optionally limit user to one active session
+- **Screen Lock**: Enforce screen lock after inactivity (blocks old tokens)
+- **Last Seen**: Sessions update last seen timestamp on each request
+
+### Session ID in Token
+
+JWT tokens include a `sid` claim with the session ID. The auth middleware:
+1. Validates the session exists and isn't revoked
+2. Updates last seen timestamp
+3. Enforces screen lock if enabled
+
+---
+
+## WebSocket Authentication
+
+For WebSocket connections, pass the token via the `Sec-WebSocket-Protocol` header:
+
+```javascript
+const ws = new WebSocket('wss://api.rexec.io/ws/containers/abc123/exec', [
+  'rexec.v1',
+  `rexec.token.${token}`
+]);
+```
+
+Alternatively, pass as a query parameter (legacy):
+```
+wss://api.rexec.io/ws/containers/abc123/exec?token=YOUR_TOKEN
+```
+
+---
+
+## Error Responses
+
+### 401 Unauthorized
+
+```json
+{
+  "error": "Invalid or expired token"
+}
+```
+
+Reasons:
+- Token expired
+- Invalid signature
+- Session revoked
+- User not found
+- MFA required
+
+### 403 Forbidden
+
+```json
+{
+  "error": "Access denied from this IP address"
+}
+```
+
+Reason: IP not in allowed list
+
+### 423 Locked
+
+```json
+{
+  "error": "session_locked"
+}
+```
+
+Reason: Screen lock required (token issued before lock was enabled)
+
+---
+
+## Security Best Practices
+
+<Note>
+  **Token Storage**: Store JWT tokens securely. For web apps, use `httpOnly` cookies. For mobile/desktop, use secure storage (Keychain, Keystore).
+</Note>
+
+<Note>
+  **Token Rotation**: Tokens are reissued on profile updates. Update your stored token when you receive a new one.
+</Note>
+
+<Note>
+  **IP Whitelisting**: For sensitive environments, restrict access by IP using the `allowed_ips` profile field.
+</Note>
+
+<Warning>
+  **API Tokens**: API tokens bypass MFA and screen lock. Use them only for automated systems and rotate regularly.
+</Warning>
+
+<Note>
+  **MFA Recovery**: Store backup codes securely offline. If you lose access to your authenticator app, backup codes are your only recovery method.
+</Note>
+
+---
+
+## Related Endpoints
+
+- [API Tokens](/api/tokens) - Manage long-lived API tokens
+- [Sessions](/api/terminal/sessions) - View and revoke active sessions
+- [Authentication Guide](/guides/authentication) - MFA and security settings

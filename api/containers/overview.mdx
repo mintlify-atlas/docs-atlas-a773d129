@@ -1,0 +1,149 @@
+---
+title: "Container API Overview"
+description: "Manage sandboxed Linux environments programmatically"
+---
+
+The Container API enables you to create, manage, and interact with isolated Linux containers through the Rexec platform. Each container provides a fully functional terminal environment with customizable resources and pre-configured development tools.
+
+## Base URL
+
+All API endpoints are relative to your Rexec instance:
+
+```
+https://your-rexec-instance.com/api
+```
+
+## Authentication
+
+All Container API requests require authentication using a Bearer token in the Authorization header:
+
+```bash
+Authorization: Bearer YOUR_API_TOKEN
+```
+
+Get your API token from the dashboard or use OAuth authentication.
+
+## Container Lifecycle
+
+Containers follow this lifecycle:
+
+1. **creating** - Container is being pulled and initialized
+2. **running** - Container is active and ready for connections
+3. **stopped** - Container is stopped but data is preserved
+4. **error** - Container creation or operation failed
+
+## Available Endpoints
+
+<CardGroup cols={2}>
+  <Card title="List Containers" icon="list" href="/api/containers/list">
+    Get all containers for your account
+  </Card>
+  <Card title="Create Container" icon="plus" href="/api/containers/create">
+    Create a new sandboxed environment
+  </Card>
+  <Card title="Start Container" icon="play" href="/api/containers/manage">
+    Start a stopped container
+  </Card>
+  <Card title="Stop Container" icon="stop" href="/api/containers/manage">
+    Stop a running container
+  </Card>
+</CardGroup>
+
+## Container Features
+
+### Resource Limits
+
+Each container has configurable resource limits based on your subscription tier:
+
+- **CPU** - Millicores (1000 = 1 CPU core)
+- **Memory** - RAM allocation in MB
+- **Disk** - Storage quota in MB
+- **Network** - Bandwidth limits
+
+### Supported Images
+
+Rexec supports multiple base images:
+
+- `ubuntu:24.04` - Ubuntu 24.04 LTS
+- `debian:bookworm` - Debian 12
+- `alpine:latest` - Alpine Linux
+- `archlinux:latest` - Arch Linux
+- `custom` - Use your own Docker image
+
+### Development Roles
+
+Pre-configured development environments:
+
+- `node` - Node.js development (nvm, npm, yarn)
+- `python` - Python development (pyenv, pip, poetry)
+- `go` - Go development (latest Go toolchain)
+- `rust` - Rust development (rustup, cargo)
+- `devops` - DevOps tools (docker, kubectl, terraform)
+- `barebone` - Minimal setup for custom configuration
+
+## Resource Tier Limits
+
+<Tabs>
+  <Tab title="Community (Free)">
+    - **CPU**: 2 cores (2000 millicores)
+    - **Memory**: 2GB
+    - **Disk**: 10GB
+    - **Containers**: 5 max
+    - **Session**: 50 hours
+  </Tab>
+  <Tab title="Pro">
+    - **CPU**: 4 cores (4000 millicores)
+    - **Memory**: 4GB
+    - **Disk**: 20GB
+    - **Containers**: 10 max
+    - **Session**: Unlimited
+  </Tab>
+  <Tab title="Enterprise">
+    - **CPU**: 8 cores (8000 millicores)
+    - **Memory**: 8GB
+    - **Disk**: 50GB
+    - **Containers**: 25 max
+    - **Session**: Unlimited
+  </Tab>
+</Tabs>
+
+## Error Codes
+
+Common error responses:
+
+| Code | Description |
+|------|-------------|
+| 401  | Unauthorized - Invalid or missing API token |
+| 403  | Forbidden - Container limit reached or insufficient permissions |
+| 404  | Not Found - Container does not exist |
+| 409  | Conflict - Container name already exists |
+| 429  | Too Many Requests - Rate limit exceeded |
+| 500  | Internal Server Error - Server-side error |
+
+## Rate Limits
+
+- **Container Creation**: 10 per minute
+- **Container Operations**: 60 per minute
+- **List Operations**: 120 per minute
+
+## SDK Support
+
+<CardGroup cols={2}>
+  <Card title="Go SDK" icon="golang" href="https://github.com/rexec/rexec/tree/main/sdk/go">
+    Official Go client library
+  </Card>
+  <Card title="JavaScript/TypeScript SDK" icon="js" href="https://github.com/rexec/rexec/tree/main/sdk/js">
+    Official Node.js and browser SDK
+  </Card>
+</CardGroup>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Create Your First Container" icon="rocket" href="/api/containers/create">
+    Learn how to create a container
+  </Card>
+  <Card title="Terminal API" icon="terminal" href="/api/terminal/websocket">
+    Connect to container terminals
+  </Card>
+</CardGroup>
